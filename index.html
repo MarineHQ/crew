@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-11-19·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-03·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -13155,10 +13155,14 @@ function rjPlace(r, vessel){
     .then(function(){ return apiPost({action:"crewJobAssign", email:ME.email, code:ME.code, jobKey:r.key, allocatedTo:""}); })
     .catch(function(){});
 }
+/* A typed "Other" boat gets "Other — " put in front ONCE (Trish, 3 Dec 2026). Crew who typed
+   "Other Spontaneous" or "Other — Mustique 7" were ending up as "Other — Other — …", which made
+   a second button for the same boat on Worklists. Strip any "other" the crew typed first. */
+function otherBoatName(v){ return (v||"").toString().replace(/^\s*(other\b\s*[—–:\-]*\s*)+/i,"").trim(); }
 function submitRaise(again){
   var t=($("r_title").value||"").trim(); if(!t){ toast("Give the job a short title"); return; }
   var vsel=$("r_vessel").value, vessel;
-  if(vsel==="__other__"){ vessel=($("r_other").value||"").trim(); if(!vessel){ toast("Type the yacht name"); return; } vessel="Other — "+vessel; }
+  if(vsel==="__other__"){ vessel=otherBoatName(($("r_other").value||"")); if(!vessel){ toast("Type the yacht name"); return; } vessel="Other — "+vessel; }
   else { vessel=vsel; }
   var desc=($("r_desc").value||"").trim();
   if(!RJNUM){ var ra=catAlias(t, desc); t=ra.title; desc=ra.desc; }
@@ -13913,7 +13917,7 @@ function submitWorkLog(startTimer){
   if(!WLCONT && !WLNUM && !TGOK && !WLALSO.length){ wlTitleGate(t, startTimer); return; }
   TGOK=false;
   var vsel=$("wl_vessel").value, vessel;
-  if(vsel==="__other__"){ vessel=($("wl_other").value||"").trim(); if(!vessel){ toast("Type the yacht name"); return; } vessel="Other — "+vessel; }
+  if(vsel==="__other__"){ vessel=otherBoatName(($("wl_other").value||"")); if(!vessel){ toast("Type the yacht name"); return; } vessel="Other — "+vessel; }
   else { vessel=vsel; }
   var photos=stagedFiles("wl_ph");
   var docs=stagedFiles("wl_dc");
