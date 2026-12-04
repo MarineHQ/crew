@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·f</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·g</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5445,9 +5445,9 @@ function mhTodoHtml(){
      hours (Trish, 11 Sep). */
   /* White with a navy outline, not green (Trish, 4 Dec 2026): easier to read and
      clearly separate from the orange Submit buttons above. */
-  var add='<button class="go alt" style="margin-top:12px;font-size:17px" onclick="closeModal(\'myHoursModal\');ahOpen()">'+
+  var add='<button class="go alt" style="margin-top:12px;font-size:17px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');ahOpen()">'+
           '+ Add hours for another day</button>'+
-          '<button class="go alt" style="margin-top:8px;font-size:17px" onclick="closeModal(\'myHoursModal\');openSubmitDay(\'\')">'+
+          '<button class="go alt" style="margin-top:8px;font-size:17px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');openSubmitDay(\'\')">'+
           'Look at a day</button>';
   var nh=chNoHoursJobs(), nhBox='';
   if(nh.length){
