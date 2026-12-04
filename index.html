@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·g</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·h</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5475,7 +5475,24 @@ function mhTodoHtml(){
   var by={}, order=[];
   CHUNSENT.forEach(function(e){ if(!by[e.date]){ by[e.date]=[]; order.push(e.date); } by[e.date].push(e); });
 
-  return nhBox + order.map(function(day){
+  /* SUBMIT ALL (Trish, 4 Dec 2026): tick the days, send them in one go. Each
+     ticked day goes through the same crewSubmitDay as its own Submit button. */
+  var okDays=order.filter(function(d){ return !by[d].some(chIsRunning); });
+  MHSEL=MHSEL.filter(function(d){ return okDays.indexOf(d)>=0; });
+  var allOn = okDays.length && MHSEL.length===okDays.length;
+  var bulk = okDays.length>1
+    ? '<div style="border:2px solid var(--navy);border-radius:12px;padding:12px 13px;margin:0 0 14px;background:#fff">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+          '<b style="font-size:17px;color:var(--navy)">Submit several days</b>'+
+          '<button type="button" onclick="mhSelAll()" style="border:1.5px solid var(--navy);background:#fff;color:var(--navy);font-weight:bold;'+
+            'font-size:15px;border-radius:9px;padding:7px 12px;cursor:pointer;font-family:inherit">'+(allOn?'Untick all':'Tick all')+'</button></div>'+
+        '<div style="font-size:14.5px;color:var(--muted);margin-top:4px">Tick the days below, then send them together.</div>'+
+        (MHSEL.length
+          ? '<button class="go" id="mhBulkGo" style="margin-top:10px" onclick="mhSubmitSel()">Submit '+MHSEL.length+' day'+(MHSEL.length===1?'':'s')+'</button>'
+          : '')+
+      '</div>'
+    : '';
+  return nhBox + bulk + order.map(function(day){
     var list=by[day], hrs=0, running=0;
     list.forEach(function(e){ if(chIsRunning(e)) running++; else hrs+=(Number(e.hours)||0); });
     /* BOAT FIRST (Trish, 4 Dec 2026): each day's jobs sit under a bold heading
@@ -5512,7 +5529,12 @@ function mhTodoHtml(){
         '</div>';
     }
     return '<div class="mhday">'+
-      '<div class="mhdayhd"><b>'+esc(chNiceDate(day))+'</b>'+
+      '<div class="mhdayhd"><b>'+
+        ((okDays.length>1 && okDays.indexOf(day)>=0)
+          ? '<label style="display:inline-flex;align-items:center;gap:9px;cursor:pointer"><input type="checkbox" '+
+            (MHSEL.indexOf(day)>=0?'checked ':'')+'onchange="mhSelDay(\''+day+'\',this.checked)" style="width:22px;height:22px;accent-color:var(--navy)">'+
+            esc(chNiceDate(day))+'</label>'
+          : esc(chNiceDate(day)))+'</b>'+
         '<span>'+chFmt(hrs)+' \u00b7 '+list.length+' job'+(list.length===1?'':'s')+'</span></div>'+
       rows+
       (running
@@ -5521,6 +5543,33 @@ function mhTodoHtml(){
           day+'\')">\u2705 Submit '+esc(chNiceDate(day))+'</button>')+
       '</div>';
   }).join("") + add;
+}
+var MHSEL=[];
+function mhRedraw(){ var y=($("chDayBox")||{}).scrollTop; renderMyHours(); }
+function mhSelDay(day,on){ MHSEL=MHSEL.filter(function(d){return d!==day;}); if(on) MHSEL.push(day); mhRedraw(); }
+function mhSelAll(){
+  var days=[]; (CHUNSENT||[]).forEach(function(e){ if(days.indexOf(e.date)<0) days.push(e.date); });
+  days=days.filter(function(d){ return !(CHUNSENT||[]).some(function(e){ return e.date===d && chIsRunning(e); }); });
+  MHSEL = (MHSEL.length===days.length) ? [] : days; mhRedraw();
+}
+function mhSubmitSel(){
+  var days=MHSEL.slice().sort(); if(!days.length) return;
+  if(!confirm("Submit "+days.length+" day"+(days.length===1?"":"s")+"?\n\n"+days.map(chNiceDate).join(", ")+
+              "\n\nOnce they\u2019re in, only a director can change them.")) return;
+  var go=$("mhBulkGo"); if(go){ go.disabled=true; go.textContent="Sending\u2026"; }
+  var done=0, hrs=0, bad=[];
+  (function next(i){
+    if(i>=days.length){
+      MHSEL=[];
+      toast(done+" day"+(done===1?"":"s")+" submitted \u2014 "+chFmt(hrs)+(bad.length?(" \u00b7 not sent: "+bad.join(", ")):""));
+      if(bad.length) alert("These days didn\u2019t go:\n\n"+bad.join("\n")+"\n\nOpen each one and use its own Submit button.");
+      chLoad(true); chUnsubLoad(); return;
+    }
+    var d=days[i]; if(go) go.textContent="Sending "+chNiceDate(d)+"\u2026";
+    apiPost({action:"crewSubmitDay", email:ME.email, code:ME.code, date:d, comments:{}, statuses:{}})
+      .then(function(r){ if(r&&r.ok){ done++; hrs+=(Number(r.hours)||0); } else bad.push(chNiceDate(d)+" ("+((r&&r.error)||"error")+")"); next(i+1); })
+      .catch(function(){ bad.push(chNiceDate(d)+" (couldn\u2019t connect)"); next(i+1); });
+  })(0);
 }
 function chNiceDate(d){
   var p=String(d).split("-"); if(p.length!==3) return d;
