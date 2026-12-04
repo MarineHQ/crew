@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-03·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -10668,7 +10668,9 @@ function wlManageStrip(j){
    of what was seen; only the filing changes. */
 var CATM={ key:"", q:"", items:[], busy:false, open:false, adding:false, sel:null };
 function wlCatalogueBlock(j,key){
-  if(!isMgrRole()) return "";
+  /* Crew can match a job THEY logged (Trish, 4 Dec 2026) — same rule as renaming
+     it (wlCanFix). Directors can match any job. */
+  if(!isMgrRole() && !wlCanFix(j)) return "";
   var boat=/^[A-Z]{2,4}-[A-Z]+-\d/.test(j.code||"") ? "" : "boat";
   var isLoose = !j.code || /-\d{4,}$/.test(j.code||"") ? true : false;
   // A 9000-band code means it matched nothing in the catalogue.
@@ -10706,7 +10708,9 @@ function catInner(){
   return '<input class="fld-in" id="catQ" value="'+esc(CATM.q)+'" placeholder="Search the catalogue…" oninput="CATM.q=this.value;CATM.sel=null;catSearch()">'+
     '<div class="catrows">'+rows+(CATM.busy?'</div>':'')+'</div>'+
     (CATM.sel!=null?'<button class="jobbtn complete" style="margin-top:8px" onclick="catPick('+CATM.sel+')">\u2713 Submit \u2014 file it under this</button>':'')+
-    '<button class="jobbtn" style="background:var(--navy);margin-top:8px" onclick="catAdd()">＋ Not there — add it to the catalogue</button>'+
+    (isMgrRole()
+      ? '<button class="jobbtn" style="background:var(--navy);margin-top:8px" onclick="catAdd()">＋ Not there — add it to the catalogue</button>'
+      : '<p class="body" style="font-size:13.5px;color:var(--muted);margin:8px 0 0">Not there? Pick the closest one, or leave it and Marine HQ will file it.</p>')+
     '<button class="jobbtn" style="background:none;color:var(--muted);margin-top:2px" onclick="catClose()">Cancel</button>';
 }
 function catSearch(){
@@ -10714,6 +10718,19 @@ function catSearch(){
   catSearch._t=setTimeout(function(){
     var q=(CATM.q||"").trim(); if(q.length<2){ CATM.items=[]; CATM.busy=false; catPaint(); return; }
     CATM.busy=true; catPaint();
+    /* The full catalogue screen is directors only; crew search the same catalogue
+       through the boat's task suggestions, which carry the same numbers. */
+    if(!isMgrRole()){
+      var cj=wlFind(CATM.key)||{};
+      apiGet("fn=tasksuggest&code="+encodeURIComponent(ME.code||"")+"&email="+encodeURIComponent(ME.email||"")+
+             "&vessel="+encodeURIComponent(cj.vessel||"")+"&q="+encodeURIComponent(q))
+        .then(function(r){
+          CATM.items=((r&&r.suggestions)||[]).slice(0,8)
+            .map(function(x){ return { num:x.num, job:x.job, category:x.category, code:x.code }; });
+          CATM.busy=false; catPaint();
+        }).catch(function(){ CATM.busy=false; CATM.items=[]; catPaint(); });
+      return;
+    }
     apiGet("fn=catalogue&code="+encodeURIComponent(ME.code||"")+"&q="+encodeURIComponent(q))
       .then(function(r){
         CATM.items=((r&&r.results)||[]).filter(function(x){ return x.active!==false; }).slice(0,8)
