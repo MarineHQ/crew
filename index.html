@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5476,12 +5476,25 @@ function mhTodoHtml(){
   return nhBox + order.map(function(day){
     var list=by[day], hrs=0, running=0;
     list.forEach(function(e){ if(chIsRunning(e)) running++; else hrs+=(Number(e.hours)||0); });
-    var rows=list.map(function(e){
+    /* BOAT FIRST (Trish, 4 Dec 2026): each day's jobs sit under a bold heading
+       for their boat, with that boat's hours, so Sea Ya and Ara Roa read as two
+       groups instead of the boat hiding in the grey line. */
+    var vb={}, vorder=[];
+    list.forEach(function(e){ var k=(e.vessel||"—").toString().trim().toLowerCase();
+      if(!vb[k]){ vb[k]={ name:(e.vessel||"—"), hrs:0, list:[] }; vorder.push(k); }
+      vb[k].list.push(e); if(!chIsRunning(e)) vb[k].hrs+=(Number(e.hours)||0); });
+    var rows=vorder.map(function(k){ var g=vb[k];
+      return '<div style="margin:14px 0 4px;padding:8px 12px;border-left:5px solid var(--orange);background:#f4f7fc;border-radius:8px;'+
+        'display:flex;align-items:baseline;justify-content:space-between;gap:10px">'+
+        '<span style="font-size:21px;font-weight:800;color:var(--navy);line-height:1.2">⛵ '+esc(g.name)+'</span>'+
+        '<span style="font-size:15px;color:var(--muted);white-space:nowrap">'+chFmt(g.hrs)+' · '+g.list.length+' job'+(g.list.length===1?'':'s')+'</span></div>'+
+        g.list.map(mhRow).join(""); }).join("");
+    function mhRow(e){
       var run=chIsRunning(e);
       return '<div class="chrow'+(e.jobKey?" tap":"")+'"'+
         (e.jobKey?(' onclick="mhOpenJob(\''+esc(String(e.jobKey).replace(/'/g,"\\'"))+'\')"'):'')+'>'+
         '<div class="t"><b>'+esc(e.task||"(job)")+'</b><span>'+
-        esc(e.code||"no code")+' \u00b7 '+esc(e.vessel||'')+
+        esc(e.code||"no code")+
         (run?' \u00b7 still running'
             :(e.start?(' \u00b7 '+esc(e.start)+'\u2013'+esc(e.finish)):' \u00b7 hours only'))+
         (e.alsoTasks?(' \u00b7 \u2021 '+(e.alsoTasks.split("\n").filter(Boolean).length+1)+' jobs in one block'):'')+
@@ -5495,7 +5508,7 @@ function mhTodoHtml(){
             :'<button class="ed" onclick="event.stopPropagation();ehOpen(\''+esc(e.entryId)+'\')">\u270e</button>'+
               '<button class="ed del" title="Delete this entry" onclick="event.stopPropagation();chDel(\''+esc(e.entryId)+'\')">\u2715</button>')+
         '</div>';
-    }).join("");
+    }
     return '<div class="mhday">'+
       '<div class="mhdayhd"><b>'+esc(chNiceDate(day))+'</b>'+
         '<span>'+chFmt(hrs)+' \u00b7 '+list.length+' job'+(list.length===1?'':'s')+'</span></div>'+
