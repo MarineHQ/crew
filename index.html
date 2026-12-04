@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5486,8 +5486,8 @@ function mhTodoHtml(){
     var rows=vorder.map(function(k){ var g=vb[k];
       return '<div style="margin:14px 0 4px;padding:8px 12px;border-left:5px solid var(--orange);background:#f4f7fc;border-radius:8px;'+
         'display:flex;align-items:baseline;justify-content:space-between;gap:10px">'+
-        '<span style="font-size:21px;font-weight:800;color:var(--navy);line-height:1.2">⛵ '+esc(g.name)+'</span>'+
-        '<span style="font-size:15px;color:var(--muted);white-space:nowrap">'+chFmt(g.hrs)+' · '+g.list.length+' job'+(g.list.length===1?'':'s')+'</span></div>'+
+        '<b style="font-size:19px;font-weight:bold;color:var(--navy);line-height:1.2">'+esc(g.name)+'</b>'+
+        '<span style="font-size:14px;color:var(--muted);white-space:nowrap;font-family:ui-monospace,Menlo,monospace">'+chFmt(g.hrs)+' · '+g.list.length+' job'+(g.list.length===1?'':'s')+'</span></div>'+
         g.list.map(mhRow).join(""); }).join("");
     function mhRow(e){
       var run=chIsRunning(e);
