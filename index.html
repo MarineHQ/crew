@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -11718,11 +11718,48 @@ function wlFixBlock(j,key){
 function wlEditTitle(key){
   var j=wlFind(key); if(!wlCanFix(j)) return;
   var h=$("wlTitleH"); if(!h) return;
-  h.innerHTML='<input id="wlTitleIn" class="hd-in" autocomplete="off">'+
-    '<div class="hd-edrow"><button class="hd-save" onclick="wlSaveTitle(\''+esc(key)+'\')">✓ Save name</button>'+
+  /* RENAME = PICK THE CODED JOB (Trish, 4 Dec 2026). Typing shows the catalogue
+     jobs for this boat; tapping one files the job under that code (name, code,
+     category, and its unsubmitted hours all follow — ccJobCatalogue_). Crew pick
+     from the list only; directors can still save a free-typed name. */
+  h.innerHTML='<input id="wlTitleIn" class="hd-in" autocomplete="off" placeholder="Type a word, e.g. filter" oninput="wlTitleSuggest(\''+esc(key)+'\')">'+
+    '<div id="wlTitleSug" style="background:#fff;border-radius:12px;margin-top:8px;font-size:16px;font-weight:400"></div>'+
+    '<div class="hd-edrow">'+(isMgrRole()?'<button class="hd-save" onclick="wlSaveTitle(\''+esc(key)+'\')">✓ Save name</button>':'')+
     '<button class="hd-cancel" onclick="openWLJob(\''+esc(key)+'\')">Cancel</button></div>';
   var i=$("wlTitleIn"); i.value=(j.task||""); i.focus();
-  try{ i.setSelectionRange(i.value.length, i.value.length); }catch(e){}
+  try{ i.setSelectionRange(0, i.value.length); }catch(e){}
+  wlTitleSuggest(key);
+}
+var WLTS={ key:"", items:[] };
+function wlTitleSuggest(key){
+  clearTimeout(wlTitleSuggest._t);
+  wlTitleSuggest._t=setTimeout(function(){
+    var i=$("wlTitleIn"), box=$("wlTitleSug"); if(!i||!box) return;
+    var q=(i.value||"").trim(), j=wlFind(key)||{};
+    if(q.length<3){ box.innerHTML='<div style="padding:10px 12px;color:var(--muted)">Type 3+ letters to see the jobs</div>'; return; }
+    box.innerHTML='<div style="padding:10px 12px;color:var(--muted)">Looking…</div>';
+    apiGet("fn=tasksuggest&code="+encodeURIComponent(ME.code||"")+"&email="+encodeURIComponent(ME.email||"")+
+           "&vessel="+encodeURIComponent(j.vessel||"")+"&q="+encodeURIComponent(q)).then(function(r){
+      if(!$("wlTitleSug") || ($("wlTitleIn").value||"").trim()!==q) return;
+      WLTS={ key:key, items:((r&&r.suggestions)||[]).slice(0,8) };
+      $("wlTitleSug").innerHTML = WLTS.items.length
+        ? WLTS.items.map(function(x,n){
+            return '<button type="button" class="atm-row" style="width:100%;text-align:left" onclick="wlTitlePick('+n+')">'+
+              '<span class="atm-row-j">'+esc(x.job)+'</span>'+(x.code?('<span class="jcode">'+esc(x.code)+'</span>'):'')+'</button>'; }).join("")
+        : '<div style="padding:10px 12px;color:var(--muted)">No coded job matches. Try another word, or leave it and Marine HQ will file it.</div>';
+    }).catch(function(){ if($("wlTitleSug")) $("wlTitleSug").innerHTML='<div style="padding:10px 12px;color:var(--muted)">Couldn’t connect</div>'; });
+  }, 300);
+}
+function wlTitlePick(n){
+  var x=WLTS.items[n], key=WLTS.key; if(!x||!key) return;
+  toast("Filing…");
+  apiPost({action:"crewJobCatalogue", email:ME.email, code:ME.code, jobKey:key, matchNum:x.num, useStandardTitle:true})
+    .then(function(r){
+      if(!r||!r.ok){ toast((r&&r.error)||"Couldn’t change it"); return; }
+      var j=wlFind(key); if(j){ j.task=r.job; j.code=r.code; j.category=r.category; j.standard="Standard"; }
+      toast("✓ Now "+r.job+" ("+r.code+")");
+      openWLJob(key); loadJobs(); try{ chLoad(true); }catch(e){}
+    }).catch(function(){ toast("Couldn’t connect"); });
 }
 function wlSaveTitle(key){
   var i=$("wlTitleIn"); if(!i) return;
