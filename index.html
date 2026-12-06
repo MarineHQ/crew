@@ -2125,7 +2125,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-04·h</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-07·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -2597,7 +2597,7 @@ button:active{ filter: brightness(.93); }
   </div>
   <a id="certInductLink" href="https://gccm.com.au/online-induction-for-external-contractors/" target="_blank" rel="noopener" style="display:none;margin:0 0 10px;background:#1A2B5C;color:#fff;padding:10px 14px;border-radius:9px;font-weight:700;text-decoration:none;text-align:center">Haven’t done it yet? Do the marina induction ↗</a>
   <label class="fld">Certificate</label>
-  <input class="fld-in" id="cert_title" list="certSuggest" placeholder="e.g. Coxswain Grade 1 NC">
+  <input class="fld-in" id="cert_title" list="certSuggest" placeholder="e.g. Coxswain Grade 1 NC" oninput="certInductSync(false)">
   <datalist id="certSuggest">
     <option value="Gold Coast City Marina Induction"></option>
     <option value="Coxswain Grade 1 NC"></option>
@@ -2620,11 +2620,11 @@ button:active{ filter: brightness(.93); }
   <input class="fld-in" id="cert_number" placeholder="As printed on the ticket">
   <div style="display:flex;gap:8px">
     <div style="flex:1">
-      <label class="fld">Issued <span class="fldhint">(opt)</span></label>
-      <input type="date" class="fld-in" id="cert_issued">
+      <label class="fld" id="cert_issuedLbl">Issued <span class="fldhint">(opt)</span></label>
+      <input type="date" class="fld-in" id="cert_issued" onchange="certInductSync(true)">
     </div>
     <div style="flex:1">
-      <label class="fld">Expires <span class="fldhint">(opt)</span></label>
+      <label class="fld" id="cert_expiresLbl">Expires <span class="fldhint">(opt)</span></label>
       <input type="date" class="fld-in" id="cert_expires">
     </div>
   </div>
@@ -15774,6 +15774,26 @@ function openInductUpload(){
   $("cert_issued").value=TODAY||"";
   $("cert_notes").value="Emailed to me when I finished the induction";
   $("certInductLink").style.display="";
+  certInductSync(true);
+}
+/* The GCCM certificate prints only the date the induction was COMPLETED — no
+   expiry. It's good for 12 months (Trish, 7 Dec 2026), so for the induction the
+   first date box reads "Date completed" and the expiry fills itself in a year on.
+   force=true recomputes the expiry from the completed date; false only fills a blank. */
+var INDUCT_MONTHS=12;
+function inductExpiryFrom(iso){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); if(!m) return "";
+  var y=+m[1]+INDUCT_MONTHS/12, mo=m[2], d=m[3];
+  if(mo==="02" && d==="29") d="28";
+  return y+"-"+mo+"-"+d;
+}
+function certInductSync(force){
+  var ind=/marina\s+induction/i.test($("cert_title").value||"");
+  $("cert_issuedLbl").innerHTML=ind?'Date completed <span class="fldhint">(on the certificate)</span>':'Issued <span class="fldhint">(opt)</span>';
+  $("cert_expiresLbl").innerHTML=ind?'Expires <span class="fldhint">(12 months, filled in)</span>':'Expires <span class="fldhint">(opt)</span>';
+  if(!ind) return;
+  var ex=inductExpiryFrom($("cert_issued").value);
+  if(ex && (force || !$("cert_expires").value)) $("cert_expires").value=ex;
 }
 
 // The header avatar shows the profile photo when there is one, initials when not.
@@ -15920,6 +15940,7 @@ function openCertModal(id){
   $("cert_issued").value=c?(c.issued||""):"";
   $("cert_expires").value=c?(c.expires||""):"";
   $("cert_notes").value=c?(c.notes||""):"";
+  certInductSync(false);
   $("cert_file").value="";
   CERTPICK=null; CERTSRC=null;
   certScanNote("");
@@ -16067,6 +16088,11 @@ function certScan_(p){
         $("cert_expires").value=r.suggest.expires; filled.push("expiry");
         note=" Expiry suggested from the "+r.suggest.note+" — check it against the card.";
       }
+      // GCCM prints no expiry — whatever date it found is the completion date; expiry = a year on.
+      if(/marina\s+induction/i.test($("cert_title").value) && $("cert_issued").value){
+        certInductSync(true); if(filled.indexOf("expiry")<0) filled.push("expiry");
+        note=" Expiry set 12 months from the completed date.";
+      }
       if(filled.length) certScanNote("✓ Read the "+filled.join(", ")+" off the certificate — check it’s right."+note, note?"warn":"ok");
       else certScanNote("Read it, but couldn’t pick out the details — fill them in by hand.", "warn");
     }).catch(function(){ certScanNote("Couldn’t reach the scanner — fill the details in by hand.", "warn"); });
@@ -16074,7 +16100,10 @@ function certScan_(p){
 function submitCert(){
   var title=$("cert_title").value.trim();
   if(!title){ toast("Give the certificate a name"); return; }
-  if(/marina\s+induction/i.test(title) && !$("cert_expires").value){ toast("Add the expiry date from the certificate — that’s how we remind you to renew"); return; }
+  if(/marina\s+induction/i.test(title)){
+    certInductSync(false);
+    if(!$("cert_expires").value){ toast("Add the date you completed the induction (it’s on the certificate)"); return; }
+  }
   var btn=$("certSaveBtn"); btn.disabled=true; btn.textContent="Saving…";
   function done(){ btn.disabled=false; btn.textContent="✓ Save certificate"; }
   var body={ action:"crewCertSave", email:ME.email, code:ME.code, all:isMgrRole()?"1":"",
