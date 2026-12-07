@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -8413,13 +8413,17 @@ function buildReport(){
              :(k==="notdone")?('<span class="acptchip" style="background:#eef2f6;color:#6b7a8d">closed with '+rptEsc(rptPeriodLbl(s.closedOn)||"the month")+' &middot; not done</span>'):'';
     // Use driveImg untouched. Asking Google for =w600 to save bytes looked sensible
     // and was wrong: the SAME file serves at =w1600 and is refused at =w600, so the
-    // report came out with no photos at all. Size is handled in CSS instead, and the
-    // count is capped at four per job to keep the burst small.
-    var pics=(j.photos||[]);
+    // report came out with no photos at all. Size is handled in CSS instead.
+    // EVERY photo prints now (Trish, 8 Dec 2026: "show all" — the old four-a-job
+    // cap left most of Schaefer's photos off). The same picture uploaded twice
+    // (same file name) prints once, like the Works Completed report on the Mac.
+    var seenPh={}, pics=(j.photos||[]).filter(function(p){
+      var k=((p.name||"")+"").trim().toLowerCase()||((p.url||"")+"");
+      if(!k||seenPh[k]) return false; seenPh[k]=1; return true; });
     var befs=pics.filter(function(p){return phTag(p)==="before";});
     var afts=pics.filter(function(p){return phTag(p)==="after";});
     var plain=pics.filter(function(p){return !phTag(p);});
-    var np=Math.min(befs.length, afts.length, 3);
+    var np=Math.min(befs.length, afts.length);
     var pairs="";
     for(var pi=0; pi<np; pi++){
       pairs+='<div class="pair">'+
@@ -8432,7 +8436,7 @@ function buildReport(){
     // What a photo SHOWS is the half the report was missing: it printed
     // Before/After and threw the words away. Trish, 30 Aug 2026.
     function rptPhNote(p){ var t=phFirstNote(p); return t?('<figcaption class="n">'+rptEsc(t)+'</figcaption>'):''; }
-    var ph=plain.concat(befs.slice(np), afts.slice(np)).slice(0, pairs?2:4).map(function(p){
+    var ph=plain.concat(befs.slice(np), afts.slice(np)).map(function(p){
       var t=phTag(p);
       return '<figure><img src="'+rptEsc(driveImg(p.url))+'">'+(t?('<figcaption class="'+(t==="before"?"b":"a")+'">'+PH_TAGS[t].lbl+'</figcaption>'):'')+rptPhNote(p)+'</figure>'; }).join("");
     var notes=(j.comments||[]).filter(function(c){ return (c.text||"").trim(); })
