@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·f</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·g</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -8453,13 +8453,13 @@ function buildReport(){
     var afts=pics.filter(function(p){return phTag(p)==="after";});
     var plain=pics.filter(function(p){return !phTag(p);});
     var np=Math.min(befs.length, afts.length);
-    var pairs="";
+    var pairArr=[];
     for(var pi=0; pi<np; pi++){
-      pairs+='<div class="pair">'+
+      pairArr.push('<div class="pair">'+
         '<figure><img src="'+rptEsc(driveImg(befs[pi].url))+'"><figcaption class="b">Before</figcaption>'+(phFirstNote(befs[pi])?('<figcaption class="n">'+rptEsc(phFirstNote(befs[pi]))+'</figcaption>'):'')+'</figure>'+
         '<span class="parrow">&rarr;</span>'+
         '<figure><img src="'+rptEsc(driveImg(afts[pi].url))+'"><figcaption class="a">After</figcaption>'+(phFirstNote(afts[pi])?('<figcaption class="n">'+rptEsc(phFirstNote(afts[pi]))+'</figcaption>'):'')+'</figure>'+
-      '</div>';
+      '</div>');
     }
     // Whatever didn't pair off still shows, so tagging one photo never hides another.
     // What a photo SHOWS is the half the report was missing: it printed
@@ -8467,13 +8467,25 @@ function buildReport(){
     function rptPhNote(p){ var t=phFirstNote(p); return t?('<figcaption class="n">'+rptEsc(t)+'</figcaption>'):''; }
     var ph=plain.concat(befs.slice(np), afts.slice(np)).map(function(p){
       var t=phTag(p);
-      return '<figure><img src="'+rptEsc(driveImg(p.url))+'">'+(t?('<figcaption class="'+(t==="before"?"b":"a")+'">'+PH_TAGS[t].lbl+'</figcaption>'):'')+rptPhNote(p)+'</figure>'; }).join("");
+      return '<figure><img src="'+rptEsc(driveImg(p.url))+'">'+(t?('<figcaption class="'+(t==="before"?"b":"a")+'">'+PH_TAGS[t].lbl+'</figcaption>'):'')+rptPhNote(p)+'</figure>'; });
+    /* PAGES FILL UP (Trish, 8 Dec 2026: 17 jobs came out as 14 pages with a lot
+       of dead white space). A job is never split across a page, so a job with
+       22 photos was one block taller than a page: it jumped to a fresh page and
+       left the page before it half empty. Now photos print four to a row at any
+       width; the card carries the first row (or two before/after pairs) and each
+       further row is its own block, joined on, free to start a new page. */
+    var pairs=pairArr.slice(0,2).join(""), shots=pairArr.length?"":ph.slice(0,4).join("");
+    var restPh=pairArr.length?ph:ph.slice(4), contArr=[];
+    pairArr.slice(2).forEach(function(pr){ contArr.push('<div class="pairs">'+pr+'</div>'); });
+    for(var ci=0; ci<restPh.length; ci+=4) contArr.push('<div class="shots">'+restPh.slice(ci,ci+4).join("")+'</div>');
+    // each block is one row, joined to the card above it so it reads as one job
+    var cont=contArr.map(function(inner,ci2){ return '<div class="job jcont'+(ci2<contArr.length-1?' jopen':'')+' brd-'+sfx+'">'+inner+'</div>'; }).join("");
     var notes=(j.comments||[]).filter(function(c){ return (c.text||"").trim(); })
       .map(function(c){ return '<p class="cmt"><b>'+rptEsc(c.by||"Marine HQ")+'</b> <i>'+rptEsc(dstr)+'</i><br>'+rptEsc(c.text)+'</p>'; }).join("");
     var who=(j.allocatedTo||"").split(",").map(function(s){return s.trim();}).filter(Boolean)
       .map(function(n){ return '<span class="acptchip">&#10003; '+rptEsc(n)+'</span>'; }).join("");
     var datep=dstr?('<span class="duechip">&#128197; '+rptEsc(dstr)+'</span>'):'';
-    return '<div class="job brd-'+sfx+'">'+
+    return '<div class="job'+(cont?' jopen':'')+' brd-'+sfx+'">'+
       '<div class="jtop"><div class="jmain">'+
         '<h3><span class="jnum">'+(ix+1)+'.</span> '+rptEsc(j.task||j.desc||"Task")+
           ' <span class="code">'+rptEsc(j.code||"")+'</span>'+(cc?(' <span class="jcat '+cc+'">'+rptEsc(cat)+'</span>'):'')+'</h3>'+
@@ -8482,7 +8494,7 @@ function buildReport(){
       ((j.desc&&j.desc!==j.task)?('<div class="desc">'+rptEsc(j.desc)+'</div>'):'')+
       (notes?('<div class="notes"><h4>Crew notes</h4>'+notes+'</div>'):'')+
       (pairs?('<div class="pairs">'+pairs+'</div>'):'')+
-      (ph?('<div class="shots">'+ph+'</div>'):'')+'</div>';
+      (shots?('<div class="shots">'+shots+'</div>'):'')+'</div>'+cont;
   }).join("");
   var doc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<title>'+rptEsc(rptVessel())+' '+rptEsc(rptPeriodLabel())+' — '+label+'</title><style>'+
@@ -8509,6 +8521,9 @@ function buildReport(){
     '.cmt{font-size:16.5px;margin:0 0 6px;padding-left:10px;border-left:2px solid #D6E4EF;line-height:1.45}.cmt b{color:#1A2B5C}.cmt i{color:#6b7a8d;font-style:normal;font-size:15.5px}'+
     '.shots{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.shots figure{margin:0;position:relative}.shots img{width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid #e3e8ef;display:block}'+
     '.pairs{margin-top:10px}'+
+    '.jopen{border-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0;padding-bottom:3px}'+
+    '.jcont{border-top:0;border-top-left-radius:0;border-top-right-radius:0;padding-top:4px}.jcont .shots,.jcont .pairs{margin-top:0}'+
+    '.shots figure{flex:0 0 calc((100% - 21px)/4);max-width:calc((100% - 21px)/4)}.shots img{width:100%!important;height:auto!important;aspect-ratio:4/3}'+
     '.pair{display:flex;align-items:center;gap:9px;margin-bottom:8px;page-break-inside:avoid}'+
     '.pair figure{margin:0;position:relative;flex:1;min-width:0}'+
     '.pair img{width:100%;height:150px;object-fit:cover;border-radius:8px;border:1px solid #e3e8ef;display:block}'+
