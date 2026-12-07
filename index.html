@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·g</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·h</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -2372,6 +2372,7 @@ button:active{ filter: brightness(.93); }
   <p class="mhint" id="ehWhat">—</p>
   <div id="ehBundle"></div>
   <button type="button" class="ahb-add" onclick="ehChangeJob()">⇄ Wrong job? Move these hours to a different job</button>
+  <button type="button" class="ahb-add" id="ehSplitBtn" style="margin-top:8px" onclick="spStart()">✂ Split — part of this time was another job</button>
   <label class="fld">Day it was done</label>
   <input type="date" class="fld-in" id="ehDate">
   <div class="ahmode">
@@ -2410,6 +2411,22 @@ button:active{ filter: brightness(.93); }
   <input type="file" id="eh_phIn" accept="image/*" multiple style="display:none" onchange="stagedAdd('eh_ph',this)">
   <button class="go" onclick="ehSave()">Save</button>
   <button class="cancel" onclick="closeModal('editHoursModal')">Cancel</button>
+</div></div>
+
+<!-- SPLIT ONE ENTRY INTO TWO JOBS (Trish, 8 Dec 2026). Crew start the timer on
+     a wash down, end up doing something else as well, and only notice at the end
+     of the day. Before this they had to shorten one entry and add another by hand,
+     and forgetting the second half meant a job that never reached a card. -->
+<div class="modal" id="splitModal"><div class="card2">
+  <h3>✂ Split this time</h3>
+  <p class="mhint" id="spWhat">—</p>
+  <label class="fld">How many hours were on <span id="spOtherName">the other job</span>?</label>
+  <input type="number" min="0.5" step="0.5" inputmode="decimal" class="fld-in" id="spHours" placeholder="e.g. 1.5" oninput="spCalc()">
+  <div class="ehcalc" id="spCalc">—</div>
+  <label class="fld">What did you do on it? <span class="fldhint">(optional — prints under the job on the card)</span></label>
+  <input class="fld-in" id="spNote" placeholder="e.g. replaced the deck hose fitting">
+  <button class="go" style="color:#fff" onclick="spSave()">Split it</button>
+  <button class="cancel" onclick="closeModal('splitModal')">Cancel</button>
 </div></div>
 
 <!-- Handing over from one job to the next. Starting a second task stops the
@@ -4425,6 +4442,97 @@ function ehTakeSwap(key){
   ehRenderBundle();
 }
 
+/* ✂ SPLIT (8 Dec 2026). Takes part of a saved entry off and puts it on another
+   job, in one go, so the total can't drift. Worked from the entry AS SAVED
+   (EHENTRY), not from whatever is half-typed in the fix screen.
+   - Timed entry: the other job takes the END of the block (finish moves back by
+     the split hours, the new entry runs from there to the old finish). The break
+     stays with the first job. Billable maths comes out exact because the split
+     is in half hours.
+   - Hours-only entry: just the hours move.
+   Order: the new entry is made first; the old one is shortened only if that
+   worked; if the shortening then fails, the new entry is deleted again — hours
+   are never counted twice and never lost. */
+var EHENTRY=null, SPPICK=false, SPKEY="";
+function spHm(m){ m=((m%1440)+1440)%1440; return ("0"+Math.floor(m/60)).slice(-2)+":"+("0"+(m%60)).slice(-2); }
+function spStart(){
+  var e=EHENTRY; if(!e) return;
+  if(!((+e.hours||0) >= 1)){ alert("This entry is only "+chFmt(e.hours)+" — too short to split. Use ⇄ to move it instead."); return; }
+  closeModal("editHoursModal");
+  ahOpen(); SPPICK = true;
+  $("ahWhat").textContent = "Which OTHER job did you do in that time? Pick the boat, then the job.";
+  $("ahSearch").value=""; ahFilter();
+}
+function spTakeJob(key){
+  var e=EHENTRY;
+  if(key===e.jobKey){ toast("That’s the same job — pick the other one"); return; }
+  var j=ahJobOf(key);
+  if(!j || !(j.task||j.code)){ toast("Couldn’t find that job"); return; }
+  SPPICK=false; SPKEY=key;
+  closeModal("addHoursModal");
+  $("spWhat").innerHTML = "<b>"+esc(e.task||"This job")+"</b> · "+chFmt(e.hours)+
+    (e.start?(" ("+esc(e.start)+"–"+esc(e.finish)+")"):"")+
+    "<br>Part of it goes to: <b>"+esc(j.task||j.code)+"</b>"+(j.vessel?(" · "+esc(j.vessel)):"");
+  $("spOtherName").textContent = "“"+(j.task||j.code)+"”";
+  $("spHours").value=""; $("spNote").value="";
+  spCalc();
+  $("splitModal").classList.add("show");
+}
+function spVal(){ return Math.round((parseFloat(($("spHours")||{}).value)||0)*2)/2; }
+function spCalc(){
+  var e=EHENTRY, x=spVal(), tot=+e.hours||0, el=$("spCalc"); if(!el) return;
+  var j=ahJobOf(SPKEY)||{};
+  if(!(x>0)){ el.textContent="Out of "+chFmt(tot)+" — type the hours, in half hours"; return; }
+  if(x>=tot){ el.textContent="Has to be less than "+chFmt(tot)+" — to move it all, use ⇄ instead"; return; }
+  var t = e.start ? (function(){ var b=ehMins(e.finish), s=spHm(b-x*60);
+            return " ("+e.start+"–"+s+" and "+s+"–"+e.finish+")"; })() : "";
+  el.textContent=(e.task||"This job")+" keeps "+chFmt(tot-x)+" · "+(j.task||"other job")+" gets "+chFmt(x)+t;
+}
+function spSave(){
+  var e=EHENTRY, x=spVal(), tot=+e.hours||0;
+  if(!(x>0) || x>=tot){ spCalc(); toast("Check the hours"); return; }
+  var j=ahJobOf(SPKEY)||{};
+  var timed = !!(e.start && e.finish);
+  var cut = timed ? spHm(ehMins(e.finish) - x*60) : "";
+  var also=(e.alsoTasks||"").split("\n").map(function(s){ return s.trim(); }).filter(Boolean)
+    .map(function(txt,n){ var b=txt.split(" · ");
+      return { jobKey:(e.alsoKeys&&e.alsoKeys[n])||"", task:(b.length>1?b.slice(1).join(" · "):txt),
+               jobCode:(b.length>1?b[0]:""), cat:e.category||"" }; });
+  var add={ action:"crewHoursLog", email:ME.email, code:ME.code, jobKey:SPKEY,
+            vessel:(j.vessel||""), task:(j.task||""), jobCode:(j.code||""), cat:ahCatOf(j),
+            date:(e.date||""), note:($("spNote").value||"").trim(), also:[],
+            start: timed?cut:"", finish: timed?e.finish:"", hours: timed?"":x, breakMins:0 };
+  var fix={ action:"crewHoursEdit", email:ME.email, code:ME.code, entryId:e.entryId,
+            date:(e.date||""), note:(e.note||""), also:also };
+  if(timed){ fix.start=e.start; fix.finish=cut; fix.breakMins=(+e.breakMins||0); }
+  else { fix.hoursOnly=true; fix.hours=tot-x; fix.start=""; fix.finish=""; fix.breakMins=0; }
+  var btn=document.querySelector("#splitModal .go"); if(btn){ btn.disabled=true; btn.textContent="Splitting…"; }
+  function reset(){ if(btn){ btn.disabled=false; btn.textContent="Split it"; } }
+  apiPost(add).then(function(r){
+    if(!r||!r.ok){ reset(); toast((r&&r.error)||"Couldn’t split — nothing was changed"); return; }
+    return apiPost(fix).then(function(f){
+      if(f&&f.ok){
+        reset(); closeModal("splitModal");
+        toast("Split — "+chFmt(tot-x)+" + "+chFmt(x));
+        chLoad(true); if(openJobId) chJobLoad(openJobId, true);
+        if($("submitDayModal") && $("submitDayModal").classList.contains("show")) openSubmitDay(SDDATE);
+        else if(MHDATA) mhLoad();
+        chUnsubLoad();
+        return;
+      }
+      // shortening failed: take the new entry back off so nothing is counted twice
+      var why=(f&&f.error)||"couldn’t save";
+      if(r.duplicate){ reset(); toast("Couldn’t split ("+why+")"); return; }
+      return apiPost({action:"crewHoursDelete", email:ME.email, code:ME.code, entryId:r.entryId}).then(function(d){
+        reset();
+        if(d&&d.ok) toast("Couldn’t split ("+why+") — nothing was changed");
+        else alert("Split went half way: the new "+chFmt(x)+" entry was made but the old one couldn’t be shortened ("+why+"). Delete one of them in ⏱ My hours so the hours aren’t counted twice.");
+        chLoad(true); chUnsubLoad();
+      });
+    });
+  }).catch(function(){ reset(); toast("Couldn’t connect — check My hours before trying again"); });
+}
+
 /* Adding a job to an existing block reuses the add panel's picker: close this,
    open that in "also" mode, and come back when one is chosen. */
 function ehAddAnother(){
@@ -4460,7 +4568,7 @@ function ehOpen(entryId){
   if(!e && SD) e=(SD.entries||[]).filter(function(x){return x.entryId===entryId;})[0];
   if(!e && MHDATA) e=(MHDATA.entries||[]).filter(function(x){return x.entryId===entryId;})[0];
   if(!e) return;
-  EHID=entryId;
+  EHID=entryId; EHENTRY=e;
   $("ehWhat").innerHTML=esc(e.task||"this job")+" \u00b7 "+esc(e.crew||"")+" \u00b7 "+esc(e.date||"");
   EHJOBKEY = e.jobKey || ""; EHORIGKEY = EHJOBKEY; EHSWAP = false; EHPROD = e.products || "";
   stagedReset("eh_ph");
@@ -4948,7 +5056,7 @@ var SHIFTPRE=null, SHIFTPRE_ARM=null;
 function ahOpen(key){
   SHIFTPRE=SHIFTPRE_ARM; SHIFTPRE_ARM=null;
   try{ var nb=$("ahShiftNew"); if(nb) nb.style.display=SHIFTPRE?"":"none"; }catch(_){}
-  EHSWAP = false;
+  EHSWAP = false; SPPICK = false;
   AHKEY = key || null;
   AHALSO = []; AHADDING = false;
   try{ ahMode(false); var hh=$("ahHours"); if(hh) hh.value=""; }catch(_){}
@@ -5178,6 +5286,7 @@ function ahCatHtml(shown, q){
 function ahShowSent(){ AHSHOWSENT=!AHSHOWSENT; ahFilter(); }
 function ahOpenNoHours(){ ahOpen(); AHNOHRS=true; AHONLYDUE=false; AHBOAT=""; ahFilter(); }
 function ahChoose(key){
+  if(SPPICK){ spTakeJob(key); return; }           // splitting part of an entry off
   if(EHSWAP){ ehTakeSwap(key); return; }          // moving an entry to another job
   if(EHADDING){ ehTakeJob(key); return; }      // adding to an entry already saved
   if(AHADDING){ ahAlsoChoose(key); return; }   // second job for the same block
