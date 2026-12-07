@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·f</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -7488,7 +7488,7 @@ function renderSegBody(){
     list=segByBoat(list, function(j){
       var kJs=(j.key||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'");
       return segCard(j,'<span class="acptchip urgent">🚨 Please accept</span>'+segDueChip(j)+' <button type="button" class="acctog" onclick="event.stopPropagation();wlQuickAccept(\''+esc(kJs)+'\',this)"><span class="sw"></span>Accept</button>'+
-        ' <button type="button" class="offerask" style="color:#b3261e;padding:6px 10px;font-size:15px" onclick="event.stopPropagation();wlDecline(\''+esc(kJs)+'\')">✗ Can’t do it</button>');
+        ' <button type="button" class="offerask" style="color:#b3261e;padding:6px 10px;font-size:15px" onclick="event.stopPropagation();wlDecline(\''+esc(kJs)+'\')">✗ Decline</button>');
     });
     if(nAcc>1) list.unshift('<button type="button" class="aopt acctall" onclick="wlAcceptAll(this)">Accept all '+nAcc+'</button>');
   } else {
@@ -8790,7 +8790,7 @@ function renderOffer(){
         + '<button class="offerask" onclick="openWLJob(\''+esc(kJs)+'\')">Set up ›</button>'
       : ('<button class="offerbtn" onclick="crewClaim(\''+esc(kJs)+'\')">✓ Accept</button>'+
          '<button class="offerask" onclick="openWLJob(\''+esc(kJs)+'\')">Ask / details ›</button>'+
-         '<button class="offerask" style="color:#b3261e" onclick="wlDecline(\''+esc(kJs)+'\')">✗ Can’t do it</button>');
+         '<button class="offerask" style="color:#b3261e" onclick="wlDecline(\''+esc(kJs)+'\')">✗ Decline</button>');
     var badge = mgr ? (j.offer
         ? '<span class="offbadge offered">🗂 Offered'+(j.offer==="*"?" · everyone":(" · "+esc(firstNames(j.offer))))+'</span>'
         : '<span class="offbadge pending">⏳ To do · not offered</span>') : '';
@@ -9295,7 +9295,7 @@ function wlDeleteNote(key, at){
 /* CAN'T DO IT — crew say no to an assigned or offered job, with an optional
    reason. It comes off their list and Marine HQ is told (internal only). */
 function wlDecline(key){
-  var why=prompt("Can’t do this job? You can say why if you like (optional) — only Marine HQ sees this:","");
+  var why=prompt("Decline this job? You can say why if you like (optional) — only Marine HQ sees this:","");
   if(why===null) return;
   toast("Sending…");
   apiPost({action:"crewJobDecline", email:ME.email, code:ME.code, jobKey:key, reason:(why||"").trim()}).then(function(r){
@@ -9730,7 +9730,7 @@ function openWLJob(key){
       '<div class="ac-hd">🚨 Please accept this task</div>'+
       '<p class="ac-tx">Marine HQ has assigned this job to <b>you</b>. Tap below so they know you’ve got it.</p>'+
       '<button class="jobbtn complete acbtn" onclick="wlAccept(\''+esc(key)+'\')">✓ Accept this task</button>'+
-      '<button class="offerask" style="color:#b3261e;width:100%;margin-top:8px" onclick="wlDecline(\''+esc(key)+'\')">✗ Can’t do it</button></div></div>';
+      '<button class="offerask" style="color:#b3261e;width:100%;margin-top:8px" onclick="wlDecline(\''+esc(key)+'\')">✗ Decline</button></div></div>';
   } else if(isMgrRole() && j.allocatedTo){
     acceptHTML='<div class="sec"><div class="apprOn" style="background:#fdf3e3;color:#8a5a12;border-color:#f0dcb8">⏳ Awaiting acceptance from '+esc(firstNames(j.allocatedTo))+'</div></div>';
   }
