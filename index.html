@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -7401,6 +7401,21 @@ function cardBody(j, opts){
 }
 // A plain card used by every sub-tab list. `note` is the one line of context that
 // makes each list make sense on its own (who it's for, what state it's in).
+/* To accept / Offered to me: grouped by boat, and inside each boat the dated
+   jobs first, soonest at the top (Trish, 8 Dec 2026). */
+function segDueChip(j){ return j.dueTs ? (' <span class="duechip'+dueCls(j.dueTs,false)+'">📅 '+esc(dayLabel(j.dueTs))+(j.dueTime?(' '+esc(fmtTime12(j.dueTime))):'')+'</span>') : ''; }
+function segByBoat(list, card){
+  var by={}, order=[];
+  list.forEach(function(j){ var v=(j.vessel||"Other").toString(); if(!by[v]){ by[v]=[]; order.push(v); } by[v].push(j); });
+  order.sort(function(a,b){ return a.toLowerCase()<b.toLowerCase()?-1:1; });
+  var out=[];
+  order.forEach(function(v){
+    by[v].sort(function(a,b){ var x=a.dueTs||9e15, y=b.dueTs||9e15; return x-y; });
+    out.push('<div class="offvessel">🛥 '+esc(v)+' <span>'+by[v].length+'</span></div>');
+    by[v].forEach(function(j){ out.push(card(j)); });
+  });
+  return out;
+}
 function segCard(j, note){
   var kJs=(j.key||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'");
   return '<div class="offercard" onclick="openWLJob(\''+esc(kJs)+'\')" style="cursor:pointer">'+
@@ -7412,7 +7427,7 @@ function segCard(j, note){
 function renderSegBody(){
   var el=$("jobList"), sub=$("jobsSubTitle"), cnt=$("jobsCount");
   if($("jobChips")) $("jobChips").innerHTML="";
-  var list, empty, title;
+  var list, empty, title, segN=null;
   if(JOBSEG==="raised" && isMgrRole()){
     title="Raised by crew";
     if(cnt) cnt.textContent=(REQJOBS||[]).length+" waiting";
@@ -7452,17 +7467,19 @@ function renderSegBody(){
     return;
   }
   if(JOBSEG==="offered"){
-    title="Offered to me"; list=segOffered();
+    title="Offered to me"; list=segOffered(); segN=list.length;
     empty="Nothing on offer right now. 🎉<br><span style=\"font-size:16px\">Jobs Marine HQ offer you land here — tap ✓ Accept to take one on.</span>";
-    list=list.map(function(j){ return segCard(j,'<span class="acptchip urgent">🚨 Tap to accept</span>'); });
+    list=segByBoat(list, function(j){ return segCard(j,'<span class="acptchip urgent">🚨 Tap to accept</span>'+segDueChip(j)); });
   } else if(JOBSEG==="approve"){
     title="To accept"; list=segToApprove();
     empty="Nothing waiting on you. 🎉<br><span style=\"font-size:16px\">Jobs assigned to you show here until you accept them.</span>";
-    list=list.map(function(j){
+    var nAcc=list.length; segN=nAcc;
+    list=segByBoat(list, function(j){
       var kJs=(j.key||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'");
-      return segCard(j,'<span class="acptchip urgent">🚨 Please accept</span> <button type="button" class="acctog" onclick="event.stopPropagation();wlQuickAccept(\''+esc(kJs)+'\',this)"><span class="sw"></span>Accept</button>');
+      return segCard(j,'<span class="acptchip urgent">🚨 Please accept</span>'+segDueChip(j)+' <button type="button" class="acctog" onclick="event.stopPropagation();wlQuickAccept(\''+esc(kJs)+'\',this)"><span class="sw"></span>Accept</button>'+
+        ' <button type="button" class="offerask" style="color:#b3261e;padding:6px 10px;font-size:15px" onclick="event.stopPropagation();wlDecline(\''+esc(kJs)+'\')">✗ Can’t do it</button>');
     });
-    if(list.length>1) list.unshift('<button type="button" class="aopt acctall" onclick="wlAcceptAll(this)">Accept all '+list.length+'</button>');
+    if(nAcc>1) list.unshift('<button type="button" class="aopt acctall" onclick="wlAcceptAll(this)">Accept all '+nAcc+'</button>');
   } else {
     title="My raised jobs"; list=(CREWRAISED||[]).slice().sort(function(a,b){ return reqTs(b)-reqTs(a); });
     empty="You haven't raised anything yet.<br><span style=\"font-size:16px\">Everything you raise or log stays here as your record.</span>";
@@ -7477,7 +7494,8 @@ function renderSegBody(){
     });
   }
   if(sub) sub.textContent=title;
-  if(cnt) cnt.textContent=list.length+(list.length===1?" job":" jobs");
+  var nShow=(segN!==null)?segN:list.length;
+  if(cnt) cnt.textContent=nShow+(nShow===1?" job":" jobs");
   el.innerHTML = list.length ? list.join("") : ('<div class="empty">'+empty+'</div>');
 }
 var WLNUM={};                       // list key -> the task's number on its list
