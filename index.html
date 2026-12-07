@@ -314,6 +314,18 @@
   .cmpick .cmpn{font-size:16px;font-weight:800;color:#8a5a12;background:#fff6e8;border-radius:8px;padding:3px 9px}
   .cmpick.clear .cmpn{color:#1f7a54;background:#eaf5ee}
   .cmpick .cmpg{color:var(--muted);font-weight:800}
+  /* Tick several boats and close them together (Trish, 7 Dec 2026) */
+  .cmprow{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .cmprow .cmpick{margin-top:0;flex:1;min-width:0}
+  .cmprow .cmptk{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .cmprow .cmptk input{width:24px;height:24px;accent-color:var(--navy);cursor:pointer}
+  .cmpall{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+  .cmpall a{font-size:16px;font-weight:800;color:var(--navy);cursor:pointer;text-decoration:underline}
+  .cmpall span{font-size:15.5px;font-weight:700;color:var(--muted)}
+  #cmPickBulk{width:100%;margin-top:12px;border:0;border-radius:11px;padding:14px;font-family:inherit;
+    font-size:17.5px;font-weight:800;background:var(--navy);color:#fff;-webkit-appearance:none;cursor:pointer}
+  #cmPickBulk.sure{background:#b4530f;color:#fff}
+  #cmPickBulk:disabled{opacity:.45;cursor:default}
   .permono{font-family:ui-monospace,Menlo,monospace;font-size:15.5px;font-weight:800;opacity:.75;margin-left:6px}
   .secstate{font-size:13.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.22);border-radius:5px;padding:2px 7px;margin-left:8px;vertical-align:middle}
   .wlsec.old .secstate{background:rgba(26,43,92,.10)}
@@ -2125,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-07·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-07·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -2335,8 +2347,9 @@ button:active{ filter: brightness(.93); }
      several boats and each closes on its own. -->
 <div class="modal" id="cmPickModal"><div class="card2">
   <h3 id="cmPickTitle">Close the month</h3>
-  <p class="mhint">A month closes one boat at a time — each has its own unfinished work to send somewhere. Pick a boat to see what would happen. <b>None of these are closed yet</b> — a boat already closed for this month isn’t listed.</p>
+  <p class="mhint">Tap a boat to check its jobs one by one, or <b>tick several</b> and close them together — anything unfinished carries over into next month. <b>None of these are closed yet</b> — a boat already closed for this month isn’t listed.</p>
   <div id="cmPickBody"></div>
+  <button id="cmPickBulk" style="display:none" onclick="cmBulkGo()"></button>
   <button class="cancel" onclick="closeModal('cmPickModal')">Not now</button>
 </div></div>
 
@@ -7874,9 +7887,15 @@ function cmPickOpen(period){
             .sort(function(a,b){ return b.open-a.open || a.vessel.localeCompare(b.vessel); });
   CMPICK={period:period, boats:list};
   $("cmPickTitle").textContent="Close "+wlPeriodLabel(period);
-  el.innerHTML = list.length ? list.map(function(b){
+  /* Keep the ticks across a refresh of this list, but only for boats still in it. */
+  var still={}; list.forEach(function(b){ if(CMSEL[b.vessel]) still[b.vessel]=1; }); CMSEL=still;
+  el.innerHTML = list.length ? (list.length>1 ? '<div class="cmpall"><a onclick="cmSelAll()">'+
+        (Object.keys(CMSEL).length===list.length?'Untick all':'Tick all')+'</a><span id="cmPickCount"></span></div>' : '')+
+    list.map(function(b){
       var vJs=esc(b.vessel.replace(/'/g,"\\'"));
-      return '<button class="cmpick'+(b.open?"":" clear")+'" onclick="cmPickGo(\''+vJs+'\')">'+
+      return '<div class="cmprow"><label class="cmptk"><input type="checkbox"'+(CMSEL[b.vessel]?' checked':'')+
+        ' onchange="cmSelTick(\''+vJs+'\',this.checked)" aria-label="Tick '+esc(b.vessel)+'"></label>'+
+        '<button class="cmpick'+(b.open?"":" clear")+'" onclick="cmPickGo(\''+vJs+'\')">'+
         '<span class="cmpv">'+esc(b.vessel)+'</span>'+
         /* "all done" read as "already closed" (Trish asked, 16 Sep 2026) — and it
            never meant that: a boat whose month IS closed is left out of this list
@@ -7884,10 +7903,79 @@ function cmPickOpen(period){
            So say what's left to do, not what's already happened. */
         '<span class="cmpn">'+(b.open ? (b.open+' still open')
                                        : (b.known ? 'ready to close' : 'open it to see'))+'</span>'+
-        '<span class="cmpg">\u203a</span></button>';
+        '<span class="cmpg">\u203a</span></button></div>';
     }).join("")
     : '<div class="empty">Nothing on '+esc(wlPeriodLabel(period))+' any more.</div>';
+  CMBULK.sure=false; cmBulkBtn();
   $("cmPickModal").classList.add("show");
+}
+/* CLOSE SEVERAL BOATS AT ONCE (Trish, 7 Dec 2026: "close and carry over more
+   than 1 boat/worklist at a time — so I can select which ones I want to close,
+   not just one boat at a time"). Tick the boats, one button closes each ticked
+   boat's month in turn. Finished work stays on the month as its record and
+   everything unfinished carries into next month — the same as pressing Close
+   on that boat with nothing changed. A boat whose jobs need sending somewhere
+   else (shipyard, on hold, done) is still closed the old way: tap its name. */
+var CMSEL={};                                    // vessel -> 1 when ticked
+var CMBULK={sure:false, running:false};
+function cmSelTick(v, on){ if(on) CMSEL[v]=1; else delete CMSEL[v]; CMBULK.sure=false; cmBulkBtn(); cmSelAllLbl(); }
+function cmSelAll(){
+  var all=CMPICK.boats.length && Object.keys(CMSEL).length===CMPICK.boats.length;
+  CMSEL={}; if(!all) CMPICK.boats.forEach(function(b){ CMSEL[b.vessel]=1; });
+  CMBULK.sure=false; cmPickOpen(CMPICK.period);
+}
+function cmSelAllLbl(){
+  var a=document.querySelector("#cmPickBody .cmpall a"); if(!a) return;
+  a.textContent=(Object.keys(CMSEL).length===CMPICK.boats.length)?"Untick all":"Tick all";
+}
+function cmBulkBtn(){
+  var b=$("cmPickBulk"); if(!b) return;
+  var n=Object.keys(CMSEL).length;
+  var c=$("cmPickCount"); if(c) c.textContent=n?(n+" ticked"):"";
+  if(!CMPICK.boats.length){ b.style.display="none"; return; }
+  b.style.display=""; b.disabled=!n||CMBULK.running; b.classList.toggle("sure",CMBULK.sure);
+  if(CMBULK.running) return;
+  var nx=wlPeriodLabel(cmNextPeriod(CMPICK.period));
+  b.textContent = !n ? "Tick boats to close them together"
+    : CMBULK.sure ? ("Tap again to close "+n+(n===1?" boat":" boats")+" — unfinished carries to "+nx)
+    : ("Close & carry over "+n+(n===1?" boat":" boats"));
+}
+function cmNextPeriod(p){
+  var m=/^(\d{2})(\d{2})$/.exec(p||""); if(!m) return p;
+  var mo=+m[1]+1, yr=+m[2]; if(mo>12){ mo=1; yr=(yr+1)%100; }
+  return (mo<10?"0":"")+mo+(yr<10?"0":"")+yr;
+}
+function cmBulkGo(){
+  var boats=Object.keys(CMSEL); if(!boats.length||CMBULK.running) return;
+  if(!CMBULK.sure){ CMBULK.sure=true; cmBulkBtn(); return; }  // second tap confirms
+  CMBULK={sure:false, running:true};
+  var period=CMPICK.period, b=$("cmPickBulk"), ok=[], bad=[], carried=0, i=0;
+  b.disabled=true; b.classList.remove("sure");
+  function next(){
+    if(i>=boats.length){ return finish(); }
+    var v=boats[i++];
+    b.textContent="Closing "+v+" ("+i+" of "+boats.length+")…";
+    apiPost({action:"crewMonthClose", email:ME.email, code:ME.code, vessel:v,
+             period:period, dispo:"roll"}).then(function(r){
+      if(!r||!r.ok){ bad.push(v+((r&&r.error)?(" ("+r.error+")"):"")); return next(); }
+      ok.push(v); carried+=(r.rolled||[]).length; delete CMSEL[v];
+      (FLEETLISTS||[]).forEach(function(l){
+        if((l.vessel||"").toLowerCase()===v.toLowerCase() && (l.period||"")===period) l.state="closed";
+      });
+      ((r.lists)||[]).forEach(function(nm){ CLOSEDLISTS[((v||"")+"|"+nm).toLowerCase()]=1; });
+      next();
+    }).catch(function(){ bad.push(v+" (couldn’t connect)"); next(); });
+  }
+  function finish(){
+    CMBULK.running=false;
+    if(ok.length) toast("✓ "+period+" closed on "+ok.length+(ok.length===1?" boat":" boats")+" — "+carried+" carried into "+cmNextPeriod(period)+
+                        (bad.length?(". Not closed: "+bad.join(", ")):""));
+    else toast("Nothing closed"+(bad.length?(": "+bad.join(", ")):""));
+    _liFor=""; loadListInfo(CURVESSEL); loadClosedLists(); loadJobs();
+    try{ renderJobs(); }catch(e){}
+    cmPickOpen(period);
+  }
+  next();
 }
 function cmPickGo(vessel){
   closeModal("cmPickModal");
