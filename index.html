@@ -2137,7 +2137,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-07·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-07·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -9614,6 +9614,13 @@ function openWLJob(key){
   var stateLbl = offerAll?'🗂 Offered to <b>everyone</b> — anyone can accept it'
     : (j.offer?('🗂 Offered to <b>'+esc(firstNames(j.offer))+'</b> — they can accept it'+(allocList.length?' (as well as those assigned above)':''))
              : (allocList.length?'Not offered to anyone else — tap a name to also offer it':'⏳ <b>Pending</b> — sitting in your backlog, crew can’t see it yet'));
+  /* MESSAGE THE CREW (Trish, 7 Dec 2026). A note to the people on this job —
+     assigned or offered. Always the crew lane: crew read it, an owner never does. */
+  var crewMsgHTML = !isMgrRole() ? '' :
+    '<div class="sec"><h4>💬 Message the crew</h4>'+
+    '<textarea id="wlCrewMsg" class="fld-in" rows="2" style="width:100%;box-sizing:border-box" placeholder="e.g. Please let me know if you don’t want this one"></textarea>'+
+    '<button class="aopt" style="margin-top:8px" onclick="wlCrewMsg(\''+esc(key)+'\')">Send to crew</button>'+
+    '<p class="body" style="font-size:16px;color:var(--muted);margin-top:7px">Goes to whoever is assigned or offered this job, and they get a notification. Internal — the owner never sees it.</p></div>';
   var OFFER_ON=false;   // offering is parked while we trial assign + accept only (Trish, 23 Oct 2026)
   var offerHTML = (isMgrRole() && OFFER_ON) ? (
     '<div class="sec"><h4>Or offer it</h4>'+
@@ -9748,7 +9755,7 @@ function openWLJob(key){
       var strip=wlManageStrip(j);
       return (varVisible?wlVariationBlock(j,key):'')+(apprVisible?wlApproveBlock(j,key):'')+
         '<details class="more" id="wlMore"><summary><span class="more-t">⚙️ Manage this job</span><span class="more-s">'+strip+'</span></summary><div class="more-b">'+
-      assignHTML+offerHTML +
+      assignHTML+crewMsgHTML+offerHTML +
       dueHTML +
       ((isMgrRole() && j.zoho)?('<div class="sec"><h4>Source</h4><div class="srcref">🔗 Matched to <b>Zoho '+esc(String(j.zoho).slice(-7))+'</b>'+(j.project?(' · '+esc(j.project)):'')+'<div class="srcsub">Zoho task id '+esc(j.zoho)+'</div></div></div>'):'') +
       ((isMgrRole() && j.zoho)?('<div class="sec"><h4>Send to Michael’s Zoho</h4><button onclick="zohoSendJob(\''+esc(key)+'\')" style="width:100%;border:0;background:#1a2b5c;color:#fff;font-weight:800;font-size:17px;padding:12px;border-radius:10px;cursor:pointer">📷 Send this job’s photos + note to his Zoho</button><div class="srcsub" style="margin-top:6px">Posts the photos (as links) and a note onto the matched Zoho task.</div></div>'):'') +
@@ -11774,6 +11781,18 @@ function wlOffer(key, offer){
     if(r&&r.ok){ toast(offer?(offer==="*"?"🗂 Offered to everyone":"🗂 Offered — crew can accept it"):"⏳ Back to pending");
       var j=wlFind(key); if(j)j.offer=r.offer; openWLJob(key); loadJobs(); }
     else toast((r&&r.error)||"Couldn’t offer");
+  }).catch(function(){ toast("Couldn’t connect"); });
+}
+/* Send the "Message the crew" box: a crew-lane note tagging everyone assigned or offered. */
+function wlCrewMsg(key){
+  var box=$("wlCrewMsg"); var text=((box&&box.value)||"").trim(); if(!text){ toast("Type a message first"); return; }
+  var j=wlFind(key)||{};
+  var crewLow=(CREWNAMES||[]).map(function(c){ return (c.name||"").toLowerCase(); });
+  var names=((j.allocatedTo||"")+","+(j.offer==="*"?"":(j.offer||""))).split(",").map(function(s){return s.trim();})
+    .filter(function(n,i,a){ return n && a.indexOf(n)===i && crewLow.indexOf(n.toLowerCase())>=0; });
+  apiPost({action:"crewJobComment", email:ME.email, code:ME.code, jobKey:key, text:text, mentions:names, aud:"crew"}).then(function(r){
+    if(r&&r.ok){ toast(names.length?("💬 Sent to "+names.map(firstName).join(", ")):"💬 Saved on the job — no crew on it yet"); openWLJob(key); loadJobs(); }
+    else toast((r&&r.error)||"Couldn’t send");
   }).catch(function(){ toast("Couldn’t connect"); });
 }
 function wlOfferToggle(key, name){
