@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -3027,7 +3027,7 @@ button:active{ filter: brightness(.93); }
   <h3>One kind per block</h3>
   <p class="mhint" id="bk_hint"></p>
   <div class="assignrow" id="bk_tog"></div>
-  <button class="go" onclick="wlBlockKindGo()">✓ Mark the block and log it</button>
+  <button class="go" id="bk_go" onclick="wlBlockKindGo()">✓ Mark the block and log it</button>
   <button class="cancel" onclick="closeModal('blockKindModal')">Cancel — don’t log yet</button>
 </div></div>
 
@@ -4923,6 +4923,15 @@ function ahCatChoose(num){
   }).catch(function(){ toast("Couldn\u2019t connect"); });
 }
 
+/* A MIXED BLOCK ASKS, IT DOESN'T REFUSE (Trish, 10 Dec 2026). Pre-departure checks
+   (Scheduled) and a vessel transfer (Marina Ops) done together for a wing-engine
+   repair were refused outright, because only Scheduled + Unscheduled was ever asked
+   about. Any mix is now settled by asking "Scheduled or Unscheduled?" and marking
+   every job that way — except Upgrade and Charter, which bill elsewhere and stay apart. */
+function ahBlockAskable(keys){
+  return keys.length>1 && keys.every(function(k){ return k!=="upgrade" && k!=="charter"; });
+}
+var WLBLOCKKIND="", AHBLOCKKIND="";
 function ahCatKey(c){
   c=(c||"").toString().trim().toLowerCase(); if(!c) return "";
   if(c.indexOf("unscheduled")===0) return "unscheduled";
@@ -4966,6 +4975,19 @@ function ahAddAnother(){
   $("ahSearch").value=""; ahFilter();
   var b=$("ahSearch"); if(b) b.focus();
 }
+function ahMarkKind(jobs, Kind, done){
+  if(!jobs.length){ done(); return; }
+  toast("Marking "+Kind+"\u2026");
+  var chain=Promise.resolve(true);
+  jobs.forEach(function(x){
+    chain=chain.then(function(ok){
+      if(!ok) return false;
+      return apiPost({action:"crewJobCategory", email:ME.email, code:ME.code, jobKey:x.key, category:Kind, forBlock:true})
+        .then(function(r){ if(r&&r.ok){ x.category=Kind; x.cat=Kind; return true; } toast((r&&r.error)||"Couldn\u2019t change it"); return false; });
+    });
+  });
+  chain.then(function(ok){ if(ok) done(); }).catch(function(){ toast("Couldn\u2019t connect"); });
+}
 function ahDropAlso(i){ AHALSO.splice(i,1); ahRenderBundle(); }
 
 /* Adding a second job to the block, rather than choosing the first one. */
@@ -4975,24 +4997,23 @@ function ahAlsoChoose(key){
   }
   var j=ahJobOf(key), first=ahJobOf(AHKEY);
   var pc=ahCatKey(ahCatOf(first)), ac=ahCatKey(ahCatOf(j));
+  if(pc && ac && pc!==ac && AHBLOCKKIND && ahCatKey(AHBLOCKKIND)!==ac && ahBlockAskable([pc,ac]) && j.key){
+    /* The block's kind is already chosen: mark this one the same. */
+    return ahMarkKind([j], AHBLOCKKIND, function(){ ahAlsoChoose(key); });
+  }
   if(pc && ac && pc!==ac){
-    /* The first job is Unscheduled and this one is Scheduled: offer to mark THIS one Unscheduled so
-       they can share a block. The server only ever lets crew make that one change. The other way
-       round (this one Unscheduled, the first Scheduled) stays refused — swap which is first. */
-    if(pc==="unscheduled" && j.key && confirm("\u201c"+(j.task||"That job")+"\u201d is "+ahCatOf(j)+", and the first job is "+ahCatOf(first)+".\n\n"+
-         "Mark \u201c"+(j.task||"it")+"\u201d as Unscheduled so they can share one block of hours?\n\n(Directors can see this change.)")){
-      toast("Marking it Unscheduled\u2026");
-      apiPost({action:"crewJobCategory", email:ME.email, code:ME.code, jobKey:j.key, category:"Unscheduled", forBlock:true}).then(function(r){
-        if(!r||!r.ok){ toast((r&&r.error)||"Couldn\u2019t change it"); return; }
-        j.category="Unscheduled"; j.cat="Unscheduled";
-        ahAlsoChoose(key);
-      }).catch(function(){ toast("Couldn\u2019t connect"); });
+    var others=[first].concat(AHALSO.map(function(a){ return ahJobOf(a.key)||a; }));
+    if(ahBlockAskable([pc,ac]) && j.key && first && first.key){
+      wlBlockKindAsk([(first.task||"First job")+" ("+ahCatOf(first)+")", (j.task||"This job")+" ("+ahCatOf(j)+")"],
+        function(kind){
+          var Kind = kind==="scheduled" ? "Scheduled" : "Unscheduled";
+          var fix = others.concat([j]).filter(function(x){ return x && x.key && ahCatKey(ahCatOf(x))!==kind; });
+          ahMarkKind(fix, Kind, function(){ AHBLOCKKIND=Kind; AHALSO.forEach(function(a){ a.cat=Kind; }); ahAlsoChoose(key); });
+        }, "\u2713 Mark them and add to the block");
       return;
     }
-    if(pc!=="unscheduled" || !j.key){
-      alert("\u201c"+(j.task||"That job")+"\u201d is "+ahCatOf(j)+", and the first job is "+ahCatOf(first)+".\n\n"+
-            "Those are kept apart, so they can't share one block of hours. Try starting with the "+ahCatOf(j)+" one, or log this one separately.");
-    }
+    alert("\u201c"+(j.task||"That job")+"\u201d is "+ahCatOf(j)+", and the first job is "+ahCatOf(first)+".\n\n"+
+          "Those are kept apart, so they can't share one block of hours. Log this one separately.");
     return;
   }
   /* A BLOCK OF TIME IS ONE BOAT (Trish, 20 Oct 2026). Jay put Engine-room detail
@@ -5062,7 +5083,7 @@ function ahOpen(key){
   try{ var nb=$("ahShiftNew"); if(nb) nb.style.display=SHIFTPRE?"":"none"; }catch(_){}
   EHSWAP = false; SPPICK = false;
   AHKEY = key || null;
-  AHALSO = []; AHADDING = false;
+  AHALSO = []; AHADDING = false; AHBLOCKKIND = "";
   try{ ahMode(false); var hh=$("ahHours"); if(hh) hh.value=""; }catch(_){}
   var m=$("addHoursModal"); if(!m) return;
   $("ahPick").style.display = AHKEY ? "none" : "";
@@ -5500,7 +5521,7 @@ function ahSave(){
      row in the Crew Worklist tab, so the server cannot look it up — without
      this the request comes back "job not found" and the hours are lost. */
   var jj=((AHJOBS&&AHJOBS.length?AHJOBS:CREWJOBS)||[]).filter(function(x){return x.key===AHKEY;})[0]||{};
-  apiPost({action:"crewHoursLog", email:ME.email, code:ME.code, jobKey:AHKEY,
+  apiPost({action:"crewHoursLog", email:ME.email, code:ME.code, jobKey:AHKEY, why:(AHBLOCKKIND||undefined),
            vessel:(jj.vessel||""), task:(jj.task||""), jobCode:(jj.code||""),
            cat:(jj.category||jj.cat||""),
            also:AHALSO.map(function(a){ return { jobKey:a.key, task:a.task,
@@ -14207,7 +14228,7 @@ function openWorkLog(){
   WLEXISTINFO=null;
   $("wl_vessel").innerHTML=vesselOpts(ME.vessels[0]); $("wl_other").style.display="none"; $("wl_other").value="";
   $("wl_title").value=""; $("wl_desc").value=""; $("wl_hours").value="";
-  WLALSO=[]; WLADDING=false; WLFIRST=""; WLFIRSTCAT=""; if($("wl_sugg")) $("wl_sugg").innerHTML=""; wlRenderBundle();
+  WLALSO=[]; WLADDING=false; WLFIRST=""; WLFIRSTCAT=""; WLBLOCKKIND=""; if($("wl_sugg")) $("wl_sugg").innerHTML=""; wlRenderBundle();
   WLNUM=0; WLCONT=null; WLEXIST=[]; wlExistRender(); fjRender("wl","",false);
   stagedReset("wl_ph"); stagedReset("wl_dc");
   WLOGSTAT="Complete"; wlogRenderStat();
@@ -14256,10 +14277,25 @@ function wlLogBlock(first, also, vessel, hrs, photos, docs){
                     hours:"", status:WLOGSTAT})
       .then(function(r){ if(r&&r.ok) made.push(r); return next(i+1); });
   }
+  var Kind=WLBLOCKKIND; WLBLOCKKIND="";
+  function mark(){
+    /* The block's kind was chosen: every job that isn't already that kind is
+       marked so (written on each job's activity, so directors see who and why). */
+    if(!Kind) return Promise.resolve();
+    var want=ahCatKey(Kind), all=[first].concat(made), chain=Promise.resolve();
+    all.forEach(function(m){
+      if(!m || !m.key || ahCatKey(m.category)===want) return;
+      chain=chain.then(function(){
+        return apiPost({action:"crewJobCategory", email:ME.email, code:ME.code, jobKey:m.key, category:Kind, forBlock:true})
+          .then(function(r){ if(r&&r.ok) m.category=Kind; });
+      });
+    });
+    return chain;
+  }
   function finish(){
-    return apiPost({action:"crewHoursLog", email:ME.email, code:ME.code,
-                    date:day, jobKey:first.key, hours:hrs, note:blockNote,
-                    also:made.map(function(m){ return { jobKey:m.key }; })})
+    return mark().then(function(){ return apiPost({action:"crewHoursLog", email:ME.email, code:ME.code,
+                    date:day, jobKey:first.key, hours:hrs, note:blockNote, why:(Kind||undefined),
+                    also:made.map(function(m){ return { jobKey:m.key }; })}); })
       .then(function(h){
         if(h&&h.ok) toast("\u2713 "+n+" jobs logged \u00b7 "+chFmt(parseFloat(hrs)||0)+" across the block");
         else toast("Jobs logged, but the hours didn\u2019t save \u2014 add them from \u23f1 My hours");
@@ -14299,9 +14335,11 @@ function catAlias(title, desc){
 }
 /* One kind per block: a Scheduled / Unscheduled toggle instead of two yes/no questions. */
 var BKKIND="unscheduled", BKCB=null;
-function wlBlockKindAsk(names, cb){
+function wlBlockKindAsk(names, cb, goLabel){
   BKCB=cb; BKKIND="unscheduled";
-  $("bk_hint").innerHTML="You can\u2019t mix kinds in one block:<br><b>"+names.map(esc).join("<br>")+"</b><br><br>Which kind is this whole block?";
+  $("bk_hint").innerHTML="These are filed as different kinds:<br><b>"+names.map(esc).join("<br>")+"</b><br><br>"+
+    "Was this whole block <b>Scheduled</b> or <b>Unscheduled</b>? Every job in it is marked that way.";
+  if($("bk_go")) $("bk_go").textContent = goLabel || "\u2713 Mark the block and log it";
   wlBlockKindPaint();
   $("blockKindModal").classList.add("show");
 }
@@ -14389,32 +14427,20 @@ function submitWorkLog(startTimer){
     names=Object.keys(kinds).map(function(k){ return kinds[k]; });
     if(names.length>1){
       /* One kind per block. Ask which, then put every job that doesn't match right (the server lets
-         crew make exactly this change, and writes it on the job so directors can see who). A first job
-         that is new from the catalogue can't be changed from here. */
-      var ks=Object.keys(kinds).sort().join(",");
-      if(ks==="scheduled,unscheduled"){
+         crew make exactly this change, and writes it on the job so directors can see who). The marking
+         happens in wlLogBlock once every job exists, so new catalogue jobs are covered too. */
+      if(WLBLOCKKIND){ /* already asked; wlLogBlock marks every job before the hours go on */ }
+      else if(ahBlockAskable(Object.keys(kinds))){
         wlBlockKindAsk(names, function(kind){
-          var Kind = kind==="scheduled" ? "Scheduled" : "Unscheduled";
-          var jobs = also.filter(function(a){ return ahCatKey(a.category)!==kind; });
-          if(firstCat && ahCatKey(firstCat)!==kind){
-            if(WLCONT && WLCONT.key) jobs.push(WLCONT); else { alert("\u201c"+t+"\u201d is a new "+firstCat+" job, so it can\u2019t be changed from here. Start the block with the "+Kind+" kind, or log them separately. Nothing has been saved."); return; }
-          }
-          if(jobs.some(function(a){ return !a.key; })){ alert("A new job from the catalogue can\u2019t be changed from here. Nothing has been saved."); return; }
-          toast("Marking the block "+Kind+"\u2026");
-          var chain=Promise.resolve(true);
-          jobs.forEach(function(a){
-            chain=chain.then(function(ok){
-              if(!ok) return false;
-              return apiPost({action:"crewJobCategory", email:ME.email, code:ME.code, jobKey:a.key, category:Kind, forBlock:true})
-                .then(function(r){ if(r&&r.ok){ a.cat=Kind; a.category=Kind; return true; } toast((r&&r.error)||"Couldn\u2019t change it"); return false; });
-            });
-          });
-          chain.then(function(ok){ if(ok) submitWorkLog(startTimer); }).catch(function(){ toast("Couldn\u2019t connect"); });
+          WLBLOCKKIND = kind==="scheduled" ? "Scheduled" : "Unscheduled";
+          submitWorkLog(startTimer);
         });
         return;
       }
+      else {
       alert("These can\u2019t share one block of hours:\n\n"+names.join("\n")+"\n\nA job card splits those apart. Log the different kinds separately, with their own hours. Nothing has been saved.");
       return;
+      }
     }
   }
   toast("Logging…");
