@@ -632,6 +632,9 @@
             font:700 15px/1.6 ui-monospace,Menlo,monospace;letter-spacing:.5px;
             text-transform:uppercase;color:var(--muted)}
   .ahsend{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  /* Which day the hours land on — said out loud under the date (Trish, 10 Dec 2026). */
+  .ahday{margin:6px 0 10px;font-size:15px;line-height:1.45;color:var(--muted)}
+  .ahday.today{padding:10px 12px;border-radius:9px;background:#FFF4E0;border:1px solid #E8A33D;color:#7A4B00}
   .ahsendbtn{width:100%;border:1px solid #cfe3d6;background:#eaf5ee;color:#2e7d5b;
              font:700 17px/1.4 inherit;padding:9px 12px;border-radius:9px;cursor:pointer}
   .ahsendbtn:active{background:#dceee4}
@@ -2137,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-08·h</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -2296,7 +2299,8 @@ button:active{ filter: brightness(.93); }
          it edited the entry above it — it does not, and nothing said so. -->
     <p class="ahadding">Adding another set of hours to this job</p>
     <label class="fld">Day you did it</label>
-    <input type="date" class="fld-in" id="ahDate">
+    <input type="date" class="fld-in" id="ahDate" onchange="ahDayNote(true)">
+    <div class="ahday" id="ahDayNote"></div>
     <div class="ahmode">
       <button type="button" id="ahModeTimes" class="on" onclick="ahMode(false)">Start &amp; finish</button>
       <button type="button" id="ahModeHours" onclick="ahMode(true)">Just hours</button>
@@ -4852,7 +4856,7 @@ function chManual(key){
   ahOpen(key);
   var j=wlFind(key);
   var iso=(j && hubBucket(j.status)==="Done") ? ahIsoFrom(j.completed) : "";
-  if(iso){ var d=$("ahDate"); if(d && iso<=sdToday()) d.value=iso; }
+  if(iso){ var d=$("ahDate"); if(d && iso<=sdToday()){ d.value=iso; ahDayNote(true); } }
 }
 /* ---- BUNDLED JOBS -----------------------------------------------------------
    Three small jobs in one block — tender clean, water tanks, vessel checks, four
@@ -5088,6 +5092,7 @@ function ahOpen(key){
       .catch(function(){ AHBUSY=false; AHJOBS=null; ahFilter(); });
   }
   var d=$("ahDate"); if(d){ d.value=sdToday(); d.max=sdToday(); }
+  AHDAYSURE=false; ahDayNote();
   $("ahStart").value=""; $("ahFinish").value=""; $("ahBreak").value="0"; $("ahNote").value="";
   ahCalc();
   m.classList.add("show");
@@ -5296,7 +5301,7 @@ function ahChoose(key){
      the day being logged, and it saves scrolling a date picker back a week. */
   var j=((AHJOBS&&AHJOBS.length?AHJOBS:CREWJOBS)||[]).filter(function(x){return x.key===key;})[0];
   var iso=j && hubBucket(j.status)==="Done" ? ahIsoFrom(j.completed) : "";
-  if(iso){ var d=$("ahDate"); if(d && iso<=sdToday()) d.value=iso; }
+  if(iso){ var d=$("ahDate"); if(d && iso<=sdToday()){ d.value=iso; ahDayNote(true); } }
   if(pre) shiftApplyPre(pre);
 }
 /* "4 Sep" / "04/09/2026" -> yyyy-mm-dd, or "" if it isn't a date we know. */
@@ -5341,7 +5346,7 @@ function shiftPreOf(sh){
     hours:Math.max(0.5, Math.round(((sh.minutes||0)-done)/60*2)/2) };
 }
 function shiftApplyPre(pre){
-  var d=$("ahDate"); if(d && pre.date<=sdToday()) d.value=pre.date;
+  var d=$("ahDate"); if(d && pre.date<=sdToday()){ d.value=pre.date; ahDayNote(true); }
   var st=$("ahStart"), fi=$("ahFinish");
   if(st && pre.finish){ st.value=pre.start; fi.value=pre.finish; snapHalf(st); snapHalf(fi); }
   else { ahMode(true); var h=$("ahHours"); if(h) h.value=pre.hours; }
@@ -5409,6 +5414,29 @@ function ahMode(on){
   ahCalc();
 }
 
+/* Say which day the hours will land on, in words. Today gets an amber box,
+   because today is only the starting value, not a choice anyone made. */
+var AHDAYSURE=false;
+function ahMins(v){ var p=(v||"").split(":"); return p.length<2 ? -1 : (parseInt(p[0],10)||0)*60+(parseInt(p[1],10)||0); }
+function ahDayName(iso){
+  var p=String(iso||"").split("-"); if(p.length!==3) return iso||"";
+  var dt=new Date(+p[0], +p[1]-1, +p[2], 12);
+  return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dt.getDay()]+" "+chNiceDate(iso);
+}
+function ahDayNote(sure){
+  if(sure) AHDAYSURE=true;
+  var el=$("ahDayNote"), d=$("ahDate"); if(!el||!d) return;
+  var day=d.value||"";
+  if(!day){ el.className="ahday"; el.textContent=""; return; }
+  if(day===sdToday()){
+    el.className="ahday today";
+    el.innerHTML="\u26a0\ufe0f These hours go on <b>TODAY, "+esc(ahDayName(day))+"</b>. "+
+      "Did the work on a different day? <b>Change the date above first.</b>";
+  } else {
+    el.className="ahday";
+    el.innerHTML="These hours go on <b>"+esc(ahDayName(day))+"</b>.";
+  }
+}
 function ahCalc(){
   var el=$("ahSum"); if(!el) return;
   if(AHHOURSONLY){
@@ -5446,6 +5474,20 @@ function ahSave(){
      right for a second day on the same job, and wrong for a day already
      logged, so say which one this is before it happens. */
   var day=($("ahDate").value||"");
+  /* WRONG-DAY GUARD (Trish, 10 Dec 2026). Clocking on and off is always the day
+     you're working; logging a job by hand can be any day, and the date starts on
+     today. Eric logged Tuesday's wash down at 6:38am Thursday, left the date on
+     today, and the hours went on a day he hadn't worked yet. */
+  if(day===sdToday()){
+    if(!AHHOURSONLY && fi && st && ahMins(fi)>=ahMins(st)){
+      var nw=new Date(), nowM=nw.getHours()*60+nw.getMinutes();
+      if(ahMins(fi)>nowM+15){
+        alert("It isn't "+fi+" yet today.\n\nIf you did this work on another day, change the date at \u201cDay you did it\u201d first.");
+        return;
+      }
+    }
+    if(!AHDAYSURE && !confirm("Did you do this work TODAY, "+ahDayName(day)+"?\n\nIf it was a different day, tap Cancel and change the date at \u201cDay you did it\u201d first.")) return;
+  }
   var lg=AHLOG[AHKEY];
   if(lg && lg.days[day]){
     if(!confirm("You already have "+chFmt(lg.days[day])+" logged on this job for "+
