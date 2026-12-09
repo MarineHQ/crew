@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -14259,6 +14259,7 @@ function wlLogBlock(first, also, vessel, hrs, photos, docs){
   var day = $("wl_done").value||"";
   var blockNote = ($("wl_desc").value||"").trim();    // their words ride on the block's hours entry, so they print under that day on the card
   var n = also.length + 1;
+  if(!first.title) first.title = WLFIRST || ($("wl_title").value||"").trim();
   closeModal("workLogModal");
   toast("Logging " + n + " jobs\u2026");
   WLALSO=[]; WLADDING=false; WLFIRST="";
@@ -14275,7 +14276,7 @@ function wlLogBlock(first, also, vessel, hrs, photos, docs){
     return apiPost({action:"crewWorkLog", email:ME.email, code:ME.code, vessel:vessel,
                     title:also[i].job, desc:"", doneOn:day, continueKey:(also[i].key||""),
                     hours:"", status:WLOGSTAT})
-      .then(function(r){ if(r&&r.ok) made.push(r); return next(i+1); });
+      .then(function(r){ if(r&&r.ok){ if(!r.title) r.title=also[i].job; made.push(r); } return next(i+1); });
   }
   var Kind=WLBLOCKKIND; WLBLOCKKIND="";
   function mark(){
@@ -14293,6 +14294,26 @@ function wlLogBlock(first, also, vessel, hrs, photos, docs){
     return chain;
   }
   function finish(){
+    /* CHECK AGAIN WITH WHAT THE SERVER SAYS (Trish, 10 Dec 2026). A job picked from
+       the catalogue can reach the phone with no kind on it, so the check before
+       saving saw nothing to ask about — Eric's vessel transfer (Ops) went in with
+       pre-departure checks (Scheduled), and the server then refused the hours.
+       Now that every job exists with its real kind, ask here if they're mixed. */
+    if(!Kind){
+      var ks={}, nm=[];
+      [first].concat(made).forEach(function(m){ var k=ahCatKey(m&&m.category); if(k && !ks[k]){ ks[k]=1; nm.push((m.title||m.task||m.code||"Job")+" ("+m.category+")"); } });
+      if(ahBlockAskable(Object.keys(ks))){
+        return new Promise(function(res){
+          BKCB=null;
+          wlBlockKindAsk(nm, function(kind){ Kind = kind==="scheduled" ? "Scheduled" : "Unscheduled"; res(finish()); },
+                         "\u2713 Mark the block and add the hours");
+          /* Cancel leaves the jobs logged without hours — say where to add them. */
+          var cx=document.querySelector("#blockKindModal .cancel");
+          if(cx) cx.onclick=function(){ closeModal("blockKindModal"); cx.onclick=function(){ closeModal("blockKindModal"); };
+            toast("Jobs logged without hours \u2014 add them from \u23f1 My hours"); chLoad(true); chUnsubLoad(); res(); };
+        });
+      }
+    }
     return mark().then(function(){ return apiPost({action:"crewHoursLog", email:ME.email, code:ME.code,
                     date:day, jobKey:first.key, hours:hrs, note:blockNote, why:(Kind||undefined),
                     also:made.map(function(m){ return { jobKey:m.key }; })}); })
@@ -14340,6 +14361,7 @@ function wlBlockKindAsk(names, cb, goLabel){
   $("bk_hint").innerHTML="These are filed as different kinds:<br><b>"+names.map(esc).join("<br>")+"</b><br><br>"+
     "Was this whole block <b>Scheduled</b> or <b>Unscheduled</b>? Every job in it is marked that way.";
   if($("bk_go")) $("bk_go").textContent = goLabel || "\u2713 Mark the block and log it";
+  var cx0=document.querySelector("#blockKindModal .cancel"); if(cx0) cx0.onclick=function(){ closeModal("blockKindModal"); };
   wlBlockKindPaint();
   $("blockKindModal").classList.add("show");
 }
