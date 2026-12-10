@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -4744,6 +4744,8 @@ function chStartNow(key){
   var switching = c.in && c.vessel && jv && !sameBoat(c.vessel, jv);
   var willClockIn = switching || !c.in;
   if(!willClockIn) return chStartGo(key, null, null);
+  if(!_locOkOnce){ locConsentAsk(function(){ chStartNow(key); }, jv, switching?c.vessel:""); return; }
+  _locOkOnce=false;
   getPin(function(lat,lng){
     if(!switching) return chStartGo(key, lat, lng);
     var from=c.vessel;
@@ -13064,16 +13066,27 @@ function shiftDur(mins){ var h=Math.floor(mins/60), m=mins%60; return (h?h+"h ":
    from a web app. So we say it in our own words first, once per phone, right
    before iOS asks. (The native app can set iOS's own wording.) */
 function locConsented(){ try{ return localStorage.getItem("mhq_loc_ok")==="1"; }catch(_){ return true; } }
-function locConsentAsk(next){
+/* Asked at EVERY clock-in now (Trish, 10 Dec 2026) — the clock-in button, the
+   automatic one when a job starts, and the move to another boat. Names the boat.
+   "Not now" cancels the clock-in (and the job start) — nothing is sent. */
+var _locOkOnce=false;
+function locConsentAsk(next, boat, fromBoat){
+  var first=!locConsented();
   var d=document.createElement("div");
   d.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(10,20,40,.6);display:flex;align-items:center;justify-content:center;padding:24px";
+  var lead = fromBoat
+    ? 'You’re moving boats: this clocks you <b>out of '+esc(fromBoat)+'</b> and <b>in at '+esc(boat)+'</b>.'
+    : 'You’re clocking in'+(boat?' at <b>'+esc(boat)+'</b>':'')+'.';
   d.innerHTML='<div style="background:#fff;border-radius:18px;padding:22px 20px;max-width:340px;font-family:inherit;color:#0b1f3a">'+
-    '<div style="font-size:21px;font-weight:bold;margin-bottom:10px">📍 Location while you’re clocked in</div>'+
-    '<p style="font-size:18.5px;line-height:1.45;margin:0 0 10px">By clocking in you allow Marine HQ to see your location <b>only while you’re clocked in</b>.</p>'+
-    '<p style="font-size:18.5px;line-height:1.45;margin:0 0 16px">Nothing is recorded once you clock out. Your phone will now ask to share your location — tap <b>Allow</b>.</p>'+
-    '<button id="locOkBtn" style="width:100%;background:#1b6ca8;color:#fff;border:0;border-radius:12px;padding:14px;font-size:19px;font-weight:bold">OK, continue</button></div>';
+    '<div style="font-size:21px;font-weight:bold;margin-bottom:10px">📍 Allow location tracking?</div>'+
+    '<p style="font-size:18.5px;line-height:1.45;margin:0 0 10px">'+lead+'</p>'+
+    '<p style="font-size:18.5px;line-height:1.45;margin:0 0 16px">By clocking in you allow Marine HQ to see your location <b>only while you’re clocked in</b>. Nothing is recorded once you clock out.'+
+      (first?' Your phone will now ask to share your location — tap <b>Allow</b>.':'')+'</p>'+
+    '<button id="locOkBtn" style="width:100%;background:#1b6ca8;color:#fff;border:0;border-radius:12px;padding:14px;font-size:19px;font-weight:bold">Allow &amp; clock in</button>'+
+    '<button id="locNoBtn" style="width:100%;background:#fff;color:#0b1f3a;border:1.5px solid #d5dbe5;border-radius:12px;padding:12px;font-size:17px;font-weight:bold;margin-top:10px">Not now</button></div>';
   document.body.appendChild(d);
-  $("locOkBtn").onclick=function(){ try{localStorage.setItem("mhq_loc_ok","1");}catch(_){} d.remove(); next(); };
+  $("locOkBtn").onclick=function(){ try{localStorage.setItem("mhq_loc_ok","1");}catch(_){} d.remove(); _locOkOnce=true; next(); };
+  $("locNoBtn").onclick=function(){ d.remove(); toast("Not clocked in"); };
 }
 function clockIn(){
   var vsel=$("clockVessel");
@@ -13082,7 +13095,8 @@ function clockIn(){
   if(sel==="__addboat__"||sel==="__rmboat__"){ toast("Pick the boat you're on first"); return; }
   if(sel==="__other__"){ v=($("clockOther").value||"").trim(); if(!v){ toast("Type the yacht name"); return; } other=true; }
   else { v=sel; }
-  if(!locConsented()){ locConsentAsk(clockIn); return; }
+  if(!_locOkOnce){ locConsentAsk(clockIn, v); return; }
+  _locOkOnce=false;
   var btn=document.querySelector(".clockbtn.doin"); if(btn){ btn.textContent="📍 Getting location…"; btn.disabled=true; }
   function send(lat,lng){
     apiPost({action:"crewClockIn", email:ME.email, code:ME.code, vessel:v, other:other, lat:lat, lng:lng}).then(function(j){
