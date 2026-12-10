@@ -271,7 +271,7 @@ button:active{ filter: brightness(.93); }
 </div>
 <div class="footer-banner"><img src="footer-banner.jpg" alt="Marine HQ — 0439 748 387 · yachtsupport@marinehq.com.au"></div>
 
-<div class="gate show" id="gate">
+<div class="gate" id="gate">
   <div class="appbanner"><img src="banner.jpg" alt="Marine HQ — Vessel Management &amp; Marine Services"></div>
   <div class="gatehero">
     <div class="g">
@@ -567,12 +567,13 @@ function renderHours(){
   hStartTicking();
 }
 function loadAll(){
-  if(!KEY){document.getElementById("gate").classList.add("show");try{document.getElementById("gk").focus();}catch(e){}return;}
+  /* No pass key box: no saved login → back to the crew app to sign in (Trish, 10 Dec 2026: "stop asking"). */
+  if(!KEY){location.replace("index.html");return;}
   document.getElementById("v-now").innerHTML='<div class="spin">Loading…</div>';
   Promise.all([get("crewonshift"),get("crewallshifts"),get("hub"),get("crewlist"),get("crewcerts&all=1"),
                get("crewjobs&code="+encodeURIComponent(KEY)+"&all=1&mine=0"),
                get("crewhoursall&"+hoursQuery()),get("crewtimersopen"),get("vesselaccess"),get("crewtrail")]).then(function(res){
-    if((res[0]&&res[0].locked)||(res[3]&&res[3].locked)){KEY="";try{localStorage.removeItem("mhq_crew_key");}catch(e){}document.getElementById("gate").classList.add("show");return;}
+    if((res[0]&&res[0].locked)||(res[3]&&res[3].locked)){KEY="";try{localStorage.removeItem("mhq_crew_key");}catch(e){}location.replace("index.html");return;}
     document.getElementById("gate").classList.remove("show");   // the code worked — no need to ask
     DATA.onShift=(res[0]&&res[0].onShift)||[];
     DATA.shifts=(res[1]&&res[1].shifts)||[];
