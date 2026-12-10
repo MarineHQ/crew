@@ -293,7 +293,7 @@ button:active{ filter: brightness(.93); }
 <script>
 var API="https://script.google.com/macros/s/AKfycbx5sC5b4rIF1tcMPWRdM9hpc8Lwj26TP7w8ikc0nR1KLyYNDv0CagCZYD3uBfmbQCxh/exec";
 var KEY=(function(){try{return localStorage.getItem("mhq_crew_key")||localStorage.getItem("mhq_crew_code")||"";}catch(e){return "";}})();
-var TAB="now", DATA={ onShift:[], shifts:[], jobs:[], crew:[] }, jobCrewFilter="All", map=null, markers=[];
+var TAB="now", DATA={ onShift:[], shifts:[], jobs:[], crew:[], certs:[], certRoster:[], wl:[], hours:null, timers:[], trails:{}, where:[] }, jobCrewFilter="All", map=null, markers=[];
 function esc(s){return (s||"").toString().replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function initials(n){var w=(n||"?").replace(/[^A-Za-z ]/g,"").trim().split(/\s+/).filter(Boolean);return ((w[0]||"?")[0]+((w[1]||"")[0]||"")).toUpperCase();}
 function pad(n){return (n<10?"0":"")+n;}
@@ -566,30 +566,63 @@ function renderHours(){
     '<div class="card"><h3>Entries <span class="hrangeinline">'+Math.min((H.entries||[]).length,150)+' of '+(H.count||0)+'</span></h3>'+recent+'</div>';
   hStartTicking();
 }
+/* LOADING — kind to the server (10 Dec 2026). The old version sent all 10 lookups
+   every 30 s, even in a background tab and even while the last 10 were still
+   running. A couple of open Command Centres filled Google's ~30-at-once limit and
+   everything else (crew timers, the crew app) queued for 90 s+. Now:
+   - never start a refresh while the last one is still running
+   - no refresh while the tab is hidden; catch up when it comes back
+   - every 2 minutes, not 30 s
+   - each section shows as soon as its own lookup answers; a lookup that fails or
+     takes over 60 s keeps the last good data instead of blanking the page. */
+var LOADING=false, LOAD_AGAIN=false, LAST_LOAD=0, FIRST_LOAD=true, _rTimer=null;
+function getT(fn){
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var t=setTimeout(function(){ if(ctl) ctl.abort(); },60000);
+  return fetch(API+"?fn="+fn+"&key="+encodeURIComponent(KEY)+"&_="+Date.now(), ctl?{signal:ctl.signal}:{})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ clearTimeout(t); return j; }, function(){ clearTimeout(t); return null; });
+}
+function renderSoon(){
+  if(_rTimer) return;
+  _rTimer=setTimeout(function(){ _rTimer=null;
+    try{ renderNow(); renderShifts(); renderJobs(); renderCrew(); renderWho(); renderCerts(); renderHours(); }catch(e){ console.log("render",e); }
+  },200);
+}
 function loadAll(){
   /* No pass key box: no saved login → back to the crew app to sign in (Trish, 10 Dec 2026: "stop asking"). */
   if(!KEY){location.replace("index.html");return;}
-  document.getElementById("v-now").innerHTML='<div class="spin">Loading…</div>';
-  Promise.all([get("crewonshift"),get("crewallshifts"),get("hub"),get("crewlist"),get("crewcerts&all=1"),
-               get("crewjobs&code="+encodeURIComponent(KEY)+"&all=1&mine=0"),
-               get("crewhoursall&"+hoursQuery()),get("crewtimersopen"),get("vesselaccess"),get("crewtrail")]).then(function(res){
-    if((res[0]&&res[0].locked)||(res[3]&&res[3].locked)){KEY="";try{localStorage.removeItem("mhq_crew_key");}catch(e){}location.replace("index.html");return;}
-    document.getElementById("gate").classList.remove("show");   // the code worked — no need to ask
-    DATA.onShift=(res[0]&&res[0].onShift)||[];
-    DATA.shifts=(res[1]&&res[1].shifts)||[];
-    DATA.jobs=(res[2]&&res[2].jobs)||[];
-    DATA.crew=(res[2]&&res[2].crew)||[];   // hub crew names — match the jobs' "Allocated To"
-    DATA.certs=(res[4]&&res[4].certs)||[];
-    DATA.certRoster=(res[4]&&res[4].roster)||[];
-    DATA.wl=(res[5]&&res[5].jobs)||[];        // every boat's worklist — what crew are actually on
-    DATA.hours=(res[6]&&res[6].ok)?res[6]:null;      // this month's ledger, totalled
-    DATA.timers=(res[7]&&res[7].running)||[];        // timers running right now
-    DATA.trails=(res[9]&&res[9].trails)||{};          // location points per open shift
-    DATA.where=(res[8]&&res[8].vessels)||[];         // where each boat is + whether access notes are on file
-    SHIFTC={};                                 // today moved on / data refreshed
-    document.getElementById("refresh").textContent="Updated "+tclock(Date.now());
-    renderNow(); renderShifts(); renderJobs(); renderCrew(); renderWho(); renderCerts(); renderHours();
-  }).catch(function(){document.getElementById("v-now").innerHTML='<div class="empty">Couldn’t load — check your connection.</div>';});
+  if(LOADING){ LOAD_AGAIN=true; return; }          // one refresh at a time
+  LOADING=true; LAST_LOAD=Date.now();
+  if(FIRST_LOAD) document.getElementById("v-now").innerHTML='<div class="spin">Loading…</div>';
+  var locked=false, gotAny=false;
+  function lockOut(){ if(locked) return; locked=true; KEY=""; try{localStorage.removeItem("mhq_crew_key");}catch(e){} location.replace("index.html"); }
+  function part(fn, use){
+    return getT(fn).then(function(j){
+      if(locked || !j) return;
+      if(j.locked){ lockOut(); return; }
+      use(j); gotAny=true; FIRST_LOAD=false; renderSoon();
+    });
+  }
+  var parts=[
+    part("crewonshift", function(j){ DATA.onShift=j.onShift||[]; SHIFTC={}; }),
+    part("crewallshifts", function(j){ DATA.shifts=j.shifts||[]; SHIFTC={}; }),
+    part("hub", function(j){ DATA.jobs=j.jobs||[]; DATA.crew=j.crew||[]; }),   // hub crew names — match the jobs' "Allocated To"
+    part("crewlist", function(j){}),                                           // only checks the code is still good
+    part("crewcerts&all=1", function(j){ DATA.certs=j.certs||[]; DATA.certRoster=j.roster||[]; }),
+    part("crewjobs&code="+encodeURIComponent(KEY)+"&all=1&mine=0", function(j){ DATA.wl=j.jobs||[]; }),  // every boat's worklist
+    part("crewhoursall&"+hoursQuery(), function(j){ DATA.hours=j.ok?j:null; }),   // this month's ledger, totalled
+    part("crewtimersopen", function(j){ DATA.timers=j.running||[]; }),          // timers running right now
+    part("vesselaccess", function(j){ DATA.where=j.vessels||[]; }),             // where each boat is + access notes
+    part("crewtrail", function(j){ DATA.trails=j.trails||{}; })                 // location points per open shift
+  ];
+  Promise.all(parts).then(function(){
+    LOADING=false;
+    if(locked) return;
+    if(gotAny){ document.getElementById("gate").classList.remove("show"); document.getElementById("refresh").textContent="Updated "+tclock(Date.now()); }
+    else if(FIRST_LOAD) document.getElementById("v-now").innerHTML='<div class="empty">Couldn’t load — check your connection.</div>';
+    if(LOAD_AGAIN){ LOAD_AGAIN=false; loadAll(); }
+  });
 }
 
 /* ---------- On now ---------- */
@@ -1059,7 +1092,11 @@ function renderCerts(){
   el.innerHTML=html;
 }
 
-loadAll(); setInterval(loadAll, 30000);
+loadAll();
+setInterval(function(){ if(!document.hidden) loadAll(); }, 120000);           // every 2 min, only while you're looking
+document.addEventListener("visibilitychange", function(){                       // back on the tab → catch up if it's been a while
+  if(!document.hidden && Date.now()-LAST_LOAD > 60000) loadAll();
+});
 </script>
 </body>
 </html>
