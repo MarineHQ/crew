@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-11·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -14279,7 +14279,7 @@ function wlAddVisit(key){
   WLOGSTAT="In hand"; wlogRenderStat();
 }
 function openWorkLog(){
-  WLEXISTINFO=null;
+  WLEXISTINFO=null; WLSAVING=false;
   $("wl_vessel").innerHTML=vesselOpts(ME.vessels[0]); $("wl_other").style.display="none"; $("wl_other").value="";
   $("wl_title").value=""; $("wl_desc").value=""; $("wl_hours").value="";
   WLALSO=[]; WLADDING=false; WLFIRST=""; WLFIRSTCAT=""; WLBLOCKKIND=""; if($("wl_sugg")) $("wl_sugg").innerHTML=""; wlRenderBundle();
@@ -14463,7 +14463,12 @@ function wlTitleGateMove(newTitle){
 }
 function wlTitleGatePick(i){ var s=TGSUGG[i]; if(!s) return; WLNUM=Number(s.num)||0; WLFIRSTCAT=s.category||""; wlTitleGateMove(s.job); }
 function wlTitleGateShort(){ var v=($("tg_title").value||"").trim(); if(!v){ toast("Type a short title"); return; } wlTitleGateMove(v); }
+/* ONE TAP, ONE SAVE (Trish, 11 Dec 2026). Saving takes 3-7 seconds and nothing
+   stopped a second tap meanwhile: Eric's Ara Roa pre-departure checks went in
+   twice nine seconds apart on 10 Dec. While a save is going, Log it does nothing. */
+var WLSAVING=false;
 function submitWorkLog(startTimer){
+  if(WLSAVING){ toast("Still saving \u2014 one moment"); return; }
   /* The block's first job, whether it is in the box or only remembered — the box
      is borrowed by the picker while extra jobs are being added. */
   var t=($("wl_title").value||"").trim() || WLFIRST;
@@ -14520,6 +14525,7 @@ function submitWorkLog(startTimer){
     }
   }
   toast("Logging…");
+  WLSAVING=true;
   var wlForKey = fjValue("wl");            // the job a supplies pick-up is FOR ("" for anything else)
   /* ONE JOB, MANY DATED ENTRIES (Trish, 23 Oct 2026). A job that takes more than one
      visit stays ONE job. If this boat already has an OPEN job with exactly this title,
@@ -14535,7 +14541,7 @@ function submitWorkLog(startTimer){
       if(confirm("\u201c"+hit.title+"\u201d is already open on "+vessel+"."+lastTxt+"\n\nOK = add this visit to that job (same job, new dated entry).\nCancel = it\u2019s a different job.")) contKey = hit.key;
     }
     return doLog(contKey);
-  });
+  }).then(function(){ WLSAVING=false; }, function(e){ WLSAVING=false; toast("Couldn\u2019t log it \u2014 check your list before trying again"); });
   function doLog(contKey){
   return apiPost({action:"crewWorkLog", email:ME.email, code:ME.code, vessel:vessel, title:t,
            desc:wlDesc,
