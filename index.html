@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-10·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -4724,7 +4724,38 @@ function handoverGo(status){
     try{ refreshAll(); }catch(e){}
   }).catch(function(){ toast("Couldn\u2019t switch jobs \u2014 check your signal"); });
 }
+/* BOAT SWITCH + LOCATION (Trish, 10 Dec 2026). Starting a job on a different boat
+   from the one you're clocked in on used to leave the clock on the first boat
+   (Bruce: Okean clock running while he worked Everywhen). Now Start clocks you out
+   of the old boat and in at the job's boat — and every clock-in that Start does
+   carries a location pin, same as the Clock In button. */
+function boatKey(v){ return (v||"").toString().toLowerCase().replace(/[^a-z0-9]/g,""); }
+function sameBoat(a,b){ a=boatKey(a); b=boatKey(b); if(!a||!b) return true; return a===b||a.indexOf(b)>=0||b.indexOf(a)>=0; }
+function getPin(cb){
+  var done=false; function fin(la,ln){ if(done) return; done=true; cb(la,ln); }
+  if(!navigator.geolocation) return fin(null,null);
+  var g=setTimeout(function(){ fin(null,null); },6000);
+  navigator.geolocation.getCurrentPosition(function(p){ clearTimeout(g); fin(p.coords.latitude,p.coords.longitude); },
+    function(){ clearTimeout(g); fin(null,null); }, {enableHighAccuracy:true, timeout:5000, maximumAge:60000});
+}
 function chStartNow(key){
+  if(!ME) return;
+  var jj=wlFind(key), c=clk(), jv=(jj&&jj.vessel)||"";
+  var switching = c.in && c.vessel && jv && !sameBoat(c.vessel, jv);
+  var willClockIn = switching || !c.in;
+  if(!willClockIn) return chStartGo(key, null, null);
+  getPin(function(lat,lng){
+    if(!switching) return chStartGo(key, lat, lng);
+    var from=c.vessel;
+    locSend("out", function(){
+      apiPost({action:"crewClockOut", email:ME.email, code:ME.code}).then(function(j){
+        if(j&&j.ok){ c.in=false; toast("Clocked out of "+from+" — moving you to "+jv); try{ renderClock(); updateStrip(); }catch(e){} }
+        chStartGo(key, lat, lng);
+      }).catch(function(){ chStartGo(key, lat, lng); });
+    });
+  });
+}
+function chStartGo(key, lat, lng){
   if(!ME) return;
   /* Show it as running the moment they tap. The request still has to land, and if
      it fails chLoad puts the truth back — but a button that does nothing for two
@@ -4734,7 +4765,7 @@ function chStartNow(key){
             return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");})(),
             task:(j&&j.task)||"", vessel:(j&&j.vessel)||"", code:(j&&j.code)||"", overlong:false };
   chPaint();
-  apiPost({action:"crewTaskStart", email:ME.email, code:ME.code, jobKey:key}).then(function(r){
+  apiPost({action:"crewTaskStart", email:ME.email, code:ME.code, jobKey:key, lat:lat, lng:lng}).then(function(r){
     if(!r||!r.ok){ toast((r&&r.error)||"Couldn\u2019t start"); CHTIMER=null; chLoad(true); return; }
     if(r.autoStopped) toast("Stopped "+(r.autoStopped.task||"the last job")+" \u2014 "+chFmt(r.autoStopped.hours));
     else if(r.clockedIn) toast("Started \u2014 and clocked you in at "+(r.clockedIn.vessel||"the boat"));
@@ -4747,6 +4778,7 @@ function chStartNow(key){
       try{ refreshAll(); }catch(e){} chJobLoad(r.jobKey, true); }
     if(r.statusSet){ try{ var jj=wlFind(key); if(jj) jj.status=r.statusSet; refreshAll(); }catch(e){} }
     if(r.clockedIn){ var c=clk(); c.in=true; c.at=r.clockedIn.at||Date.now(); c.vessel=r.clockedIn.vessel;
+                     c.noloc=(lat==null); if(lat!=null) locLast=Date.now();
                      try{ renderClock(); updateStrip(); }catch(e){} }
     chLoad(true);
   });
@@ -13114,7 +13146,15 @@ function locCheckDenied(){
     }).catch(function(){});
   }catch(_){}
 }
-function clockOut(){ locSend("out", clockOutNow); }
+/* Clock Out also stops any job timer still running (Trish, 10 Dec 2026) — off the
+   boat means off the job. A timer over 12 h isn't stopped blind: they're told to
+   check it, because that's usually a forgotten timer, not a long day. */
+function clockOut(){ locSend("out", function(){
+  apiPost({action:"crewTaskStop", email:ME.email, code:ME.code}).then(function(r){
+    if(r&&r.ok){ toast("Stopped your job timer — "+chFmt(r.hours)); CHTIMER=null; }
+    else if(r&&r.needsConfirm){ toast("Your job timer has run "+chFmt(r.hours)+" — stop it on the job and check the time"); }
+  }).catch(function(){}).then(function(){ clockOutNow(); try{ chLoad(true); }catch(e){} });
+}); }
 function clockOutNow(){
   apiPost({action:"crewClockOut", email:ME.email, code:ME.code}).then(function(j){
     if(j&&j.ok){ var c=clk(), s=j.shift; c.in=false; toast("Clocked out — "+shiftDur(s.minutes)+" · add what you did below"); renderClock(); updateStrip(); loadShifts(); }
