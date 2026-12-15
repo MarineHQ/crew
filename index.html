@@ -3367,7 +3367,7 @@ var TODAY = "2026-07-19";
 
 /* ---- live backend (Marine HQ Apps Script web app) ---- */
 var API = "https://script.google.com/macros/s/AKfycbx5sC5b4rIF1tcMPWRdM9hpc8Lwj26TP7w8ikc0nR1KLyYNDv0CagCZYD3uBfmbQCxh/exec";
-var TEST_EMAIL = "trishkperez@gmail.com";
+var TEST_EMAIL = "";
 /* ── reads are answered from this phone first ──────────────────────────
    Every call to Google takes 3–7 s whatever it does (that is the platform,
    not the sheet), so a screen that waited for the network felt stuck. Now a
@@ -3482,13 +3482,7 @@ var ADMIN_CREW = [], CREW_KEY = "";
 /* ---- crew (from the Rates Table) ---- */
 // eod = each crew member's PERSONAL pre-filled EOD Google Form link (name pre-filled).
 // Leave "" until the real link is added — the button then explains it's a demo.
-var CREW = [
-  { id:"jack",   name:"Jack Thompson", role:"Master",   email:"jack.thompson@gmail.com",  vessels:["Everywhen","Andiamo"],         eod:"" },
-  { id:"bruce",  name:"Bruce Wilson",  role:"Engineer", email:"brucew63@bigpond.com",     vessels:["Sheer Bliss","Abel Tasman III"], eod:"" },
-  { id:"duncan", name:"Duncan Reid",   role:"Ops",      email:"duncan.reid@outlook.com",  vessels:["Sea Ya","Ara Roa"],           eod:"" },
-  { id:"gracie", name:"Gracie Adams",  role:"Detailer", email:"gracie.adams@gmail.com",   vessels:["Everywhen"],                  eod:"" },
-  { id:"paloma", name:"Paloma Diaz",   role:"Detailer", email:"paloma.diaz@icloud.com",   vessels:["Andiamo"],                    eod:"" }
-];
+var CREW = [];
 var VESSELS = ["Everywhen","Andiamo","Sheer Bliss","Abel Tasman III","Sea Ya","SS88 - Krystyna","Ara Roa","Miyabi","Okean 52 / De Mare","Karajas","Flagship","Schaefer 375"];
 /* The boat list now lives on the "Clock Boats" tab (10 Nov 2026). The list above is
    only the fallback for a first open with no signal. Only a manager/director can add
