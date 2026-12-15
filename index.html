@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -3857,7 +3857,10 @@ function legacySession(){
     if(!c && !e) return;
     setTimeout(enterCached, 0);   // in at once; the sign-in below refreshes it
     if(c){ doLoginCode(c, true); return; }
-    if(e) doLogin(e, true);
+    /* SIGNIN-FIX: a phone that only remembers an email swaps to the access code it already holds, so nobody has to sign in again. */
+    var me=_cGet("mhqc_me"), k=me && me.crew && (me.crew.email||"").toLowerCase()===e.toLowerCase() ? (me.crew.code||"") : "";
+    if(k){ doLoginCode(k, true); return; }
+    doLogin(e, true);
   }catch(_){}
 }
 /* Straight in from the copy this phone kept of who's signed in. Deferred with
@@ -6877,7 +6880,7 @@ var MHQPush = (function(){
   function signIn(code){
     if(!configured()) return;
     var id="crew:"+((code||"").toString().trim().toUpperCase());
-    if(id==="crew:") return;
+    if(id==="crew:" || id.length>24) return;   // SIGNIN-FIX: a private sign-in key is never handed to the alerts service
     pendingId=id; boot();
     if(ready) os(function(OneSignal){ try{ OneSignal.login(id); pendingId=""; }catch(e){} });
   }
