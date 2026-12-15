@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5702,7 +5702,7 @@ function mhTodoHtml(){
   var nh=chNoHoursJobs(), nhBox='', shBox=mhShiftsHtml();
   if(nh.length){
     var boats={}; nh.forEach(function(j){ boats[j.vessel||"\u2014"]=(boats[j.vessel||"\u2014"]||0)+1; });
-    nhBox='<div class="chunsub" style="margin:0 0 14px"><h5>\u26a0\ufe0f '+nh.length+
+    nhBox='<div class="chunsub" style="margin:14px 0"><h5>\u26a0\ufe0f '+nh.length+
       ' finished job'+(nh.length===1?'':'s')+' with no hours on them</h5>'+
       '<p>Different thing from your clocked shifts and unsent days \u2014 these are jobs ticked off in the '+
       'last '+NOHRS_DAYS+' days that nobody logged time against, so they never reach '+
@@ -5718,7 +5718,7 @@ function mhTodoHtml(){
       return '<div class="mhclear" style="background:#f4f7fc;border-color:var(--line)">'+
              '<b style="color:var(--navy)">Checking\u2026</b>'+
              '<span style="color:var(--muted)">Looking for anything not yet on a job card.</span></div>';
-    if(shBox) return shBox+nhBox+add;           // clocked hours outstanding: not "all caught up"
+    if(shBox) return shBox+add+nhBox;           // clocked hours outstanding: not "all caught up"
     return nhBox+'<div class="mhclear"><b>\u2713 Nothing waiting to be sent</b>'+
            '<span>You\u2019ve submitted every hour you\u2019ve logged.</span></div>'+add;
   }
@@ -5743,7 +5743,8 @@ function mhTodoHtml(){
           : '')+
       '</div>'
     : '';
-  return shBox + nhBox + bulk + order.map(function(day){
+  /* Older jobs missing hours go LAST, under the Submit buttons (Trish, 15 Dec 2026). */
+  return shBox + bulk + order.map(function(day){
     var list=by[day], hrs=0, running=0;
     list.forEach(function(e){ if(chIsRunning(e)) running++; else hrs+=(Number(e.hours)||0); });
     /* BOAT FIRST (Trish, 4 Dec 2026): each day's jobs sit under a bold heading
@@ -5793,7 +5794,7 @@ function mhTodoHtml(){
         : '<button class="go" style="margin-top:11px" onclick="closeModal(\'myHoursModal\');openSubmitDay(\''+
           day+'\')">\u2705 Submit '+esc(chNiceDate(day))+'</button>')+
       '</div>';
-  }).join("") + add;
+  }).join("") + add + nhBox;
 }
 var MHSEL=[];
 function mhRedraw(){ var y=($("chDayBox")||{}).scrollTop; renderMyHours(); }
