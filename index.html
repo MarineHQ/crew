@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-11·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -3474,6 +3474,7 @@ function apiFresh(fn){
     var a=document.activeElement, tag=a?(a.tagName||"").toLowerCase():"";
     if(tag==="input"||tag==="textarea"||tag==="select"||(a&&a.isContentEditable)) return;
     if(fns.crewtimer||fns.crewday){ try{ chLoad(true); }catch(e){} }
+    if(fns.crewshifts && TAB!=="hours"){ try{ loadShifts(); }catch(e){} }     // My hours lists them from any tab
     var f=TAB_REFRESH[TAB]; if(f){ try{ f(); }catch(e){} }
   },200);
 }
@@ -4131,6 +4132,7 @@ var CHUNSUB=[], CHUNSENT=[], CHUNSUBREAD=false, CHHASHRS={};
 function chIsRunning(e){ return !(e&&e.finish) && !!(e&&e.start); }
 function chUnsubLoad(){
   if(!ME) return;
+  loadShifts();                       // clocked shifts not on a job sit in My hours too
   /* Look back as far as the "finished jobs with no hours" check does. It was 29 days
      against 60, so every job finished 30-60 days ago looked hourless even when its
      hours were logged and submitted (Jay, 19 Nov 2026). */
@@ -4211,11 +4213,12 @@ function chFabLabel(){
   var el=document.querySelector("#fabHours small"); if(!el) return;
   var t=(CHDAY && CHDAY.loggedHours) || 0;
   var running=!!(CHTIMER && CHTIMER.running);
-  var due=CHUNSENT.length, nohrs=chNoHoursJobs().length;
-  el.textContent = due ? (due+" to submit")
+  var due=CHUNSENT.length, nohrs=chNoHoursJobs().length, shn=mhShifts().length;
+  el.textContent = due ? ((due+shn)+" to submit")          // same count as the To submit tab
+    : shn ? (shn+" shift"+(shn===1?"":"s")+" to log")
     : (nohrs ? (nohrs+" need hours")
     : (t ? (chFmt(t)+" today"+(running?" +":"")) : (running?"running…":"none today")));
-  due = due || nohrs;
+  due = (due + shn) || nohrs;
   var btn=$("fabHours");
   if(btn){
     btn.classList.toggle("haslogged", !!t || running);
@@ -5108,6 +5111,7 @@ function ahSetWhat(){
 var SHIFTPRE=null, SHIFTPRE_ARM=null;
 function ahOpen(key){
   SHIFTPRE=SHIFTPRE_ARM; SHIFTPRE_ARM=null;
+  MHBACK=MHBACK_ARM; MHBACK_ARM=false;             // came from My hours: go back there after saving
   try{ var nb=$("ahShiftNew"); if(nb) nb.style.display=SHIFTPRE?"":"none"; }catch(_){}
   EHSWAP = false; SPPICK = false;
   AHKEY = key || null;
@@ -5345,6 +5349,7 @@ function ahChoose(key){
   if(EHADDING){ ehTakeJob(key); return; }      // adding to an entry already saved
   if(AHADDING){ ahAlsoChoose(key); return; }   // second job for the same block
   var pre=SHIFTPRE;                                // ahOpen clears it, keep a copy
+  MHBACK_ARM=MHBACK;                               // same: still heading back to My hours
   ahOpen(key);
   /* Start on the day the job was marked finished — nine times in ten that is
      the day being logged, and it saves scrolling a date picker back a week. */
@@ -5563,7 +5568,8 @@ function ahSave(){
     toast("Added "+chFmt(r.hours)+(AHALSO.length?(" across "+(AHALSO.length+1)+" jobs"):"")+
           " on "+chNiceDate($("ahDate").value||sdToday()));
     closeModal("addHoursModal");
-    chLoad(true); chUnsubLoad(); ahLoadLog();
+    if(MHBACK){ MHBACK=false; openMyHours(); ahLoadLog(); }     // reloads both itself
+    else { chLoad(true); chUnsubLoad(); ahLoadLog(); }
     if(openJobId) chJobLoad(openJobId,true);
     if($("myHoursModal") && $("myHoursModal").classList.contains("show")) mhLoad();
   }).catch(function(){ go.disabled=false; go.textContent="Add these hours"; toast("Couldn\u2019t connect"); });
@@ -5618,7 +5624,7 @@ var MHVIEW="todo";
 function mhView(v){ MHVIEW=v; renderMyHours(); if(v==="sent"&&!MHDATA) mhLoad(); }
 function renderMyHours(){
   var el=$("chDayBox"); if(!el) return;
-  var nTodo=CHUNSENT.length;
+  var nTodo=CHUNSENT.length+mhShifts().length;
   var tabs='<div class="mhtabs">'+
     '<button class="mhtab'+(MHVIEW==="todo"?" on":"")+'" onclick="mhView(\'todo\')">'+
       'To submit'+(nTodo?(' <i>'+nTodo+'</i>'):'')+'</button>'+
@@ -5648,6 +5654,37 @@ function renderMyHours(){
     (MHPERIOD==="today" ? chDayHtml() : mhPeriodHtml());
 }
 
+/* CLOCKED, NOT ON A JOB YET (Trish, 15 Dec 2026: "their unfinished logged hrs & jobs
+   all in 1 place"). The same shifts the Time page lists, by the same rule, so the two
+   can't disagree. Eric clocked two boats and My hours said nothing about either. */
+function mhShifts(){
+  if(!SHIFTSREAD || !ME) return [];
+  shiftCoverAll();
+  var td=sdToday();
+  return SHIFTS.filter(function(s){
+    if(s.open || s.submitted || (s._cov&&s._cov.done)) return false;
+    return !((!s.day || s.day===td) && !CHDAY);        // today's logged hours not read yet: can't tell
+  }).sort(function(a,b){
+    var x=a.day||td, y=b.day||td; return x===y ? a.inAt-b.inAt : (x<y?1:-1); });
+}
+var MHBACK=false, MHBACK_ARM=false;
+function mhShiftJob(id){ MHBACK_ARM=true; closeModal("myHoursModal"); shiftAttach(id); }
+function mhShiftsHtml(){
+  var list=mhShifts(); if(!list.length) return "";
+  var td=sdToday(), last="";
+  return '<div class="chunsub" style="margin:0 0 14px"><h5>\u23f1 '+list.length+' shift'+(list.length===1?'':'s')+
+    ' clocked, not on a job yet</h5><p>Put each one on a job, then submit the day.</p>'+
+    list.map(function(s){
+      var d=s.day||td, hd="";
+      if(d!==last){ last=d; hd='<div style="font-weight:800;color:var(--navy);padding:6px 2px 5px;font-size:16.5px">'+(d===td?"Today":esc(chNiceDate(d)))+'</div>'; }
+      return hd+'<div class="shiftrow" style="display:block"><div style="display:flex;gap:10px;align-items:baseline"><div style="flex:1"><span class="sv">'+esc(s.vessel)+'</span> <span class="sd">'+
+        fmtClockTime(s.inAt)+(s.outAt?(' \u2013 '+fmtClockTime(s.outAt)):'')+'</span></div><span class="sh">'+shiftDur(s.minutes)+'</span></div>'+
+        (s.desc?('<div class="sd">'+esc(s.desc)+'</div>'):'')+
+        (s._cov?('<div class="sd" style="color:var(--orange);font-weight:bold">'+shiftDur(s._cov.left)+' still to put on a job</div>'):'')+
+        '<div><button class="shjobbtn" style="width:100%;padding:9px 10px" onclick="mhShiftJob(\''+s.id+'\')">'+
+        (s._cov?'\uff0b Put the rest on a job':'\uff0b Put these hours on a job')+'</button></div></div>'; }).join("")+'</div>';
+}
+
 /* The working list: only what still has to reach a job card, newest day first,
    one Submit button per day — because a day is what gets submitted. */
 function mhTodoHtml(){
@@ -5662,12 +5699,12 @@ function mhTodoHtml(){
           '+ Add hours for another day</button>'+
           '<button class="go alt" style="margin-top:8px;font-size:18.5px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');openSubmitDay(\'\')">'+
           'Look at a day</button>';
-  var nh=chNoHoursJobs(), nhBox='';
+  var nh=chNoHoursJobs(), nhBox='', shBox=mhShiftsHtml();
   if(nh.length){
     var boats={}; nh.forEach(function(j){ boats[j.vessel||"\u2014"]=(boats[j.vessel||"\u2014"]||0)+1; });
     nhBox='<div class="chunsub" style="margin:0 0 14px"><h5>\u26a0\ufe0f '+nh.length+
       ' finished job'+(nh.length===1?'':'s')+' with no hours on them</h5>'+
-      '<p>Different thing from the days above \u2014 these are jobs ticked off in the '+
+      '<p>Different thing from your clocked shifts and unsent days \u2014 these are jobs ticked off in the '+
       'last '+NOHRS_DAYS+' days that nobody logged time against, so they never reach '+
       'a job card and are never invoiced. '+
       Object.keys(boats).sort().map(function(v){ return esc(v)+" ("+boats[v]+")"; }).join(" \u00b7 ")+
@@ -5681,6 +5718,7 @@ function mhTodoHtml(){
       return '<div class="mhclear" style="background:#f4f7fc;border-color:var(--line)">'+
              '<b style="color:var(--navy)">Checking\u2026</b>'+
              '<span style="color:var(--muted)">Looking for anything not yet on a job card.</span></div>';
+    if(shBox) return shBox+nhBox+add;           // clocked hours outstanding: not "all caught up"
     return nhBox+'<div class="mhclear"><b>\u2713 Nothing waiting to be sent</b>'+
            '<span>You\u2019ve submitted every hour you\u2019ve logged.</span></div>'+add;
   }
@@ -5705,7 +5743,7 @@ function mhTodoHtml(){
           : '')+
       '</div>'
     : '';
-  return nhBox + bulk + order.map(function(day){
+  return shBox + nhBox + bulk + order.map(function(day){
     var list=by[day], hrs=0, running=0;
     list.forEach(function(e){ if(chIsRunning(e)) running++; else hrs+=(Number(e.hours)||0); });
     /* BOAT FIRST (Trish, 4 Dec 2026): each day's jobs sit under a bold heading
@@ -6123,7 +6161,7 @@ function sdSubmit(){
 function openMyHours(){
   $("myHoursModal").classList.add("show");
   // Land on the job, not the archive — and stay there until we know there is none.
-  MHVIEW = (CHUNSENT.length || !CHUNSUBREAD || chNoHoursJobs().length) ? "todo" : "sent";
+  MHVIEW = (CHUNSENT.length || !CHUNSUBREAD || mhShifts().length || chNoHoursJobs().length) ? "todo" : "sent";
   renderMyHours(); chLoad(true); chUnsubLoad();
   if(MHVIEW==="sent") mhLoad();
 }
@@ -13391,10 +13429,10 @@ function signAccept(){
 }
 
 /* ===== today's shifts (real — from the Crew Clock tab) ===== */
-var SHIFTS = [], HOURSBYDAY = {}, editShiftId = null;
+var SHIFTS = [], SHIFTSREAD = false, HOURSBYDAY = {}, editShiftId = null;
 function loadShifts(){
   if(!ME||!ME.email) return;
-  apiGet("fn=crewshifts&days=14&email="+encodeURIComponent(ME.email)+"&code="+encodeURIComponent(ME.code||"")).then(function(j){ SHIFTS=(j&&j.shifts)||[]; HOURSBYDAY=(j&&j.hoursByDay)||{}; renderShifts(); }).catch(function(){});
+  apiGet("fn=crewshifts&days=14&email="+encodeURIComponent(ME.email)+"&code="+encodeURIComponent(ME.code||"")).then(function(j){ SHIFTS=(j&&j.shifts)||[]; HOURSBYDAY=(j&&j.hoursByDay)||{}; SHIFTSREAD=!!(j&&j.shifts); renderShifts(); chFabLabel(); renderMyHours(); }).catch(function(){});
 }
 /* A shift whose hours are already on a job is done with — the shift record and
    the job-hours record are separate, and only the hours get marked sent. So ask
