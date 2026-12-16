@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-15·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-16·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5676,14 +5676,14 @@ function mhShiftsHtml(){
   var list=mhShifts(); if(!list.length) return "";
   var td=sdToday(), last="";
   return '<div class="chunsub" style="margin:0 0 14px"><h5>\u23f1 '+list.length+' shift'+(list.length===1?'':'s')+
-    ' clocked, not on a job yet</h5><p>Put each one on a job, then submit the day.</p>'+
+    ' with hours still to put on a job</h5><p>Put each one on a job, then submit the day.</p>'+
     list.map(function(s){
       var d=s.day||td, hd="";
       if(d!==last){ last=d; hd='<div style="font-weight:800;color:var(--navy);padding:6px 2px 5px;font-size:16.5px">'+(d===td?"Today":esc(chNiceDate(d)))+'</div>'; }
       return hd+'<div class="shiftrow" style="display:block"><div style="display:flex;gap:10px;align-items:baseline"><div style="flex:1"><span class="sv">'+esc(s.vessel)+'</span> <span class="sd">'+
-        fmtClockTime(s.inAt)+(s.outAt?(' \u2013 '+fmtClockTime(s.outAt)):'')+'</span></div><span class="sh">'+shiftDur(s.minutes)+'</span></div>'+
+        fmtClockTime(s.inAt)+(s.outAt?(' \u2013 '+fmtClockTime(s.outAt)):'')+'</span></div><span class="sh">'+(s._cov?(shiftDur(s._cov.left)+' left'):shiftDur(s.minutes))+'</span></div>'+
         (s.desc?('<div class="sd">'+esc(s.desc)+'</div>'):'')+
-        (s._cov?('<div class="sd" style="color:var(--orange);font-weight:bold">'+shiftDur(s._cov.left)+' still to put on a job</div>'):'')+
+        (s._cov?('<div class="sd" style="color:var(--ok);font-weight:bold">\u2713 '+shiftDur(s._cov.alloc)+' of '+shiftDur(s.minutes)+' is on jobs</div>'):'')+
         '<div><button class="shjobbtn" style="width:100%;padding:9px 10px" onclick="mhShiftJob(\''+s.id+'\')">'+
         (s._cov?'\uff0b Put the rest on a job':'\uff0b Put these hours on a job')+'</button></div></div>'; }).join("")+'</div>';
 }
