@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-16·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-16·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -5672,6 +5672,16 @@ function mhShifts(){
 }
 var MHBACK=false, MHBACK_ARM=false;
 function mhShiftJob(id){ MHBACK_ARM=true; closeModal("myHoursModal"); shiftAttach(id); }
+/* MORE WORK THAN THE CLOCK SAYS (Trish, 16 Dec 2026). Eric clocked on late, so once the
+   clocked hours were used up there was no obvious way to add another job for the same day.
+   Clocked time never limits what can be logged: today, the last boat, hours left to type. */
+function mhAddToday(){
+  var td=sdToday(), t=(SHIFTS||[]).filter(function(s){ return (s.day||td)===td; })
+    .sort(function(a,b){ return b.inAt-a.inAt; })[0];
+  MHBACK_ARM=true; SHIFTPRE_ARM={ vessel:(t&&t.vessel)||"", date:td, start:"", finish:"", hours:"" };
+  closeModal("myHoursModal"); ahOpen();
+  $("ahWhat").textContent="Which job did you do today? Any boat. It\u2019s fine if it\u2019s more than you were clocked on for.";
+}
 function mhShiftsHtml(){
   var list=mhShifts(); if(!list.length) return "";
   var td=sdToday(), last="";
@@ -5698,7 +5708,9 @@ function mhTodoHtml(){
      hours (Trish, 11 Sep). */
   /* White with a navy outline, not green (Trish, 4 Dec 2026): easier to read and
      clearly separate from the orange Submit buttons above. */
-  var add='<button class="go alt" style="margin-top:12px;font-size:18.5px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');ahOpen()">'+
+  var add='<button class="go alt" style="margin-top:12px;font-size:18.5px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="mhAddToday()">'+
+          '\uff0b Add another job for today</button>'+
+          '<button class="go alt" style="margin-top:8px;font-size:18.5px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');ahOpen()">'+
           '+ Add hours for another day</button>'+
           '<button class="go alt" style="margin-top:8px;font-size:18.5px;background:#fff;color:var(--navy);border:2px solid var(--navy);" onclick="closeModal(\'myHoursModal\');openSubmitDay(\'\')">'+
           'Look at a day</button>';
