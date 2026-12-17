@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-16·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
 
   </div>
 
@@ -3799,6 +3799,72 @@ setTimeout(mhqCheckForUpdate, 4000);
 document.addEventListener("visibilitychange", function(){
   if(!document.hidden) setTimeout(mhqCheckForUpdate, 1500);
 });
+
+/* ===== NEW ADDRESS HANDOVER (Yachtisee, Dec 2026) =====
+   The crew app is moving from marinehq.github.io/crew to marinehq.crew.yachtisee.com.
+   A phone keeps its sign-in per web address, so the old address passes it to the new one
+   in the link's # part (never sent to any server); the new address saves it, wipes it from
+   the address bar at once, and signs in as usual. Nobody types anything.
+   YZ_HANDOVER: "off" = nothing happens; "test" = only when the old address is opened with
+   ?handover=1; "on" = every phone moves the next time it opens the old address.
+   Never moves while photos are still waiting to upload (they would be left behind). */
+var YZ_HANDOVER="test";
+var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
+(function yzHandover(){
+  var OLD_HOST="marinehq.github.io";
+  // 1. Arriving on the NEW address with a handed-over sign-in: keep it, tidy the address bar.
+  try{
+    var h=location.hash||"";
+    if(location.hostname!==OLD_HOST && h.indexOf("#yzh=")===0){
+      try{ history.replaceState({}, "", location.pathname+location.search); }catch(_){}
+      var data=JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g,"+").replace(/_/g,"/")))));
+      if(data && data.v===1 && data.k){
+        Object.keys(data.k).forEach(function(k){
+          if((k.indexOf("mhq_")===0 || k==="mhqc_me") && typeof data.k[k]==="string" && !localStorage.getItem(k))
+            localStorage.setItem(k, data.k[k]);
+        });
+      }
+      return;
+    }
+  }catch(_){ return; }   // a bad handover never stops the app: they just sign in as normal
+  // 2. On the OLD address: pass the sign-in across once the page has settled.
+  if(location.hostname!==OLD_HOST || YZ_HANDOVER==="off") return;
+  if(new URLSearchParams(location.search).get("token")) return;            // a sign-in link: finish it here first
+  if(YZ_HANDOVER==="test" && new URLSearchParams(location.search).get("handover")!=="1") return;
+  function photosWaiting(){
+    return new Promise(function(res){
+      try{
+        if(!window.indexedDB) return res(0);
+        var rq=indexedDB.open("mhq-upload-queue");
+        rq.onupgradeneeded=function(){ try{ rq.transaction.abort(); }catch(_){} res(0); };
+        rq.onerror=function(){ res(1); };                                    // can't tell: stay, try next time
+        rq.onsuccess=function(){
+          var d=rq.result;
+          try{
+            if(!d.objectStoreNames.contains("q")){ d.close(); return res(0); }
+            var c=d.transaction("q","readonly").objectStore("q").count();
+            c.onsuccess=function(){ d.close(); res(c.result||0); };
+            c.onerror=function(){ d.close(); res(1); };
+          }catch(_){ d.close(); res(1); }
+        };
+      }catch(_){ res(1); }
+    });
+  }
+  setTimeout(function(){
+    photosWaiting().then(function(n){
+      if(n) return;                                                          // photos first; moves on a later open
+      var k={};
+      try{
+        for(var i=0;i<localStorage.length;i++){
+          var key=localStorage.key(i);
+          if(key && (key.indexOf("mhq_")===0 || key==="mhqc_me")) k[key]=localStorage.getItem(key);
+        }
+      }catch(_){}
+      var p=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,k:k})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+      location.replace(YZ_NEW_HOME+"#yzh="+p);
+    });
+  }, 1500);
+})();
 
 /* A tapped sign-in link asks for one tap before it is spent (scanners open
    links, they don't tap). Calls go() once, then gets out of the way. */
