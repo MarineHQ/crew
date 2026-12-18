@@ -2105,6 +2105,8 @@ button:active{ filter: brightness(.93); }
 
       <div id="hoursDueWrap"></div>
 
+      <div id="tenderWrapC"></div>
+
       <div class="subbar" style="padding-top:20px"><h2>Spares on board</h2><span class="count" id="sparesCount"></span></div>
       <div class="chips" id="sparesChips"></div>
       <input id="sparesQ" class="sq" placeholder="Search part number, description or system…" oninput="renderSpares()">
@@ -2149,7 +2151,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·f</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -3387,7 +3389,7 @@ var TEST_EMAIL = "";
    screen can never show a state older than the last thing you did. */
 var API_CACHE_FNS={crewjobs:1,worklists:1,worklist:1,vesselind:1,vesselaccess:1,trips:1,spares:1,maintlog:1,maintenance:1,hoursdue:1,hours:1,
   crewtimer:1,crewday:1,crewdaysummary:1,crewjobhours:1,crewhours:1,crewshifts:1,crewchecklists:1,crewactivity:1,crewnames:1,crewlist:1,
-  careschedule:1,bundles:1,oneoffs:1,onerofftemplates:1,catalogue:1,crewcerts:1};
+  careschedule:1,tender:1,bundles:1,oneoffs:1,onerofftemplates:1,catalogue:1,crewcerts:1};
 var API_FRESH_MS=20000, _apiInflight={};
 /* One-off sweep: entries written before the ok:true rule may be cached crashes.
    Drop any stored answer that isn't a real success. */
@@ -15378,6 +15380,37 @@ function loadVessel(){
     .then(function(j){ if(j&&j.ok){ HOURSDUE=j; renderHoursDue(); } }).catch(function(){});
   apiGet("fn=spares&vessel="+encodeURIComponent(v))
     .then(function(j){ if(j&&j.ok){ SPARES=j; renderSpares(); } }).catch(function(){});
+  // Her tender(s): what each is, rego and when rego and insurance run out.
+  var tw=$("tenderWrapC"); if(tw) tw.innerHTML="";
+  if(v && ME) apiGet("fn=tender&vessel="+encodeURIComponent(v)+"&code="+encodeURIComponent(ME.code||"")+"&key="+encodeURIComponent(ME.code||""))
+    .then(function(j){ if(curVesselH()===v) renderTendersC(j); }).catch(function(){});
+}
+// dd/mm/yyyy -> whole days from today (null when there is no date)
+function tenderDaysC(s){
+  var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||"").trim()); if(!m) return null;
+  var d=new Date(+m[3],+m[2]-1,+m[1]), t=new Date(); t.setHours(0,0,0,0);
+  return Math.round((d-t)/86400000);
+}
+function tenderLineC(what,dateStr){
+  var n=tenderDaysC(dateStr); if(n===null) return "";
+  if(n<0) return '<br><b style="color:#C62828">'+what+' expired '+esc(dateStr)+'</b>';
+  if(n<=30) return '<br><b style="color:#B26A00">'+what+' expires '+(n===0?"today":"in "+n+(n===1?" day":" days"))+' ('+esc(dateStr)+')</b>';
+  return '<br>'+what+' to <b>'+esc(dateStr)+'</b>';
+}
+function renderTendersC(j){
+  var w=$("tenderWrapC"); if(!w) return;
+  var list=(j&&j.ok) ? ((j.tenders&&j.tenders.length)?j.tenders:[j]) : [];
+  if(!list.length){ w.innerHTML=""; return; }
+  w.innerHTML='<div class="subbar" style="padding-top:18px"><h2>'+(list.length>1?"Tenders":"Tender")+'</h2><span class="count">'+(list.length>1?list.length:"")+'</span></div>'+
+    list.map(function(t){
+      var a=tenderDaysC(t.expiry), b=tenderDaysC(t.regoExpiry), od=(a!==null&&a<0)||(b!==null&&b<0);
+      var bits=[t.makeModel,t.length,t.engine].filter(function(x){ return x; }).map(esc).join(" · ");
+      var ids=[t.rego?("Rego "+esc(t.rego)):"", t.hin?("HIN "+esc(t.hin)):""].filter(function(x){ return x; }).join(" · ");
+      return '<div class="hdue'+(od?" od":"")+'"><h4>'+esc(t.name||"Tender")+'</h4><div class="hd-meta" style="overflow-wrap:anywhere">'+
+        [bits,ids].filter(function(x){ return x; }).join("<br>")+
+        tenderLineC("Rego",t.regoExpiry)+tenderLineC("Insurance",t.expiry)+
+        (t.insurer?((a===null?'<br>Insured with ':' · ')+esc(t.insurer)):"")+'</div></div>';
+    }).join("");
 }
 // Its own chip bar — pickVessel() drives the other tabs, so this one reloads here.
 function renderVesselBarH(){
