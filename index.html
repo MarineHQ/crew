@@ -1092,6 +1092,10 @@
   .logbtns{display:flex;gap:8px}
   .logbtns .logbtn{flex:1;font-size:18px;padding:11px 6px;line-height:1.2}
   .logbtns .logbtn small{font-weight:600;opacity:.8;font-size:15.5px}
+  /* Powered by Yachtisee: sign-in page + bottom of the app */
+  .yzPow{display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;color:#9aa7b4;padding:16px 0 0}
+  .yzPow img{height:24px;width:auto;display:block}
+  .yzPowDark{color:#c9d3e0;padding:14px 0 2px}
   #buildStamp{text-align:center;font-size:15.5px;color:#9aa7b4;padding:16px 0 24px}
   #buildStamp a{color:var(--navy);font-weight:700;cursor:pointer;text-decoration:underline}
   .mslink{background:linear-gradient(135deg,var(--navy),#16386b);color:#fff;border-radius:12px;padding:13px 15px;margin-bottom:12px;cursor:pointer;font-weight:700;font-size:18px}
@@ -1832,6 +1836,7 @@ button:active{ filter: brightness(.93); }
 <!-- ===================== LOGIN ===================== -->
 <div class="login" id="login">
   <div class="banner"><img src="banner.jpg" alt="Marine HQ — Vessel Management & Marine Services"></div>
+  <div class="yzPow yzPowDark"><span>Powered by</span><img src="yachtisee-logo-light.png" alt="Yachtisee"></div>
   <div class="hero">
     <div class="card">
       <div id="loginStep">
@@ -2140,7 +2145,8 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span></div>
+    <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span></div>
 
   </div>
 
