@@ -2149,7 +2149,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -3830,16 +3830,22 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
     if(location.hostname!==OLD_HOST && h.indexOf("#yzh=")===0){
       try{ history.replaceState({}, "", location.pathname+location.search); }catch(_){}
       var data=JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g,"+").replace(/_/g,"/")))));
+      var got=0, had=0;
       if(data && data.v===1 && data.k){
         Object.keys(data.k).forEach(function(k){
-          if((k.indexOf("mhq_")===0 || k==="mhqc_me") && typeof data.k[k]==="string" && !localStorage.getItem(k))
-            localStorage.setItem(k, data.k[k]);
+          if(k.indexOf("mhq_yz_")===0) return;                               // the test readout's own notes stay behind
+          if((k.indexOf("mhq_")===0 || k==="mhqc_me") && typeof data.k[k]==="string"){
+            if(localStorage.getItem(k)) had++; else { localStorage.setItem(k, data.k[k]); got++; }
+          }
         });
       }
+      try{ localStorage.setItem("mhq_yz_arrived", JSON.stringify({t:Date.now(), got:got, had:had, len:h.length})); }catch(_){}
+      yzDiag(OLD_HOST);
       return;
     }
-  }catch(_){ return; }   // a bad handover never stops the app: they just sign in as normal
+  }catch(_){ try{ localStorage.setItem("mhq_yz_arrived", JSON.stringify({t:Date.now(), bad:1})); }catch(e){} yzDiag(OLD_HOST); return; }   // a bad handover never stops the app: they just sign in as normal
   // 2. On the OLD address: pass the sign-in across once the page has settled.
+  yzDiag(OLD_HOST);
   if(location.hostname!==OLD_HOST || YZ_HANDOVER==="off") return;
   if(new URLSearchParams(location.search).get("token")) return;            // a sign-in link: finish it here first
   var testOnly=(YZ_HANDOVER==="test" && new URLSearchParams(location.search).get("handover")!=="1");
@@ -3869,10 +3875,11 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
       try{
         for(var i=0;i<localStorage.length;i++){
           var key=localStorage.key(i);
-          if(key && (key.indexOf("mhq_")===0 || key==="mhqc_me")) k[key]=localStorage.getItem(key);
+          if(key && key.indexOf("mhq_yz_")!==0 && (key.indexOf("mhq_")===0 || key==="mhqc_me")) k[key]=localStorage.getItem(key);
         }
       }catch(_){}
       var p=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,k:k})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+      try{ localStorage.setItem("mhq_yz_left", JSON.stringify({t:Date.now(), len:p.length})); }catch(_){}
       location.replace(YZ_NEW_HOME+"#yzh="+p);
     });
   }
@@ -3888,6 +3895,36 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
     } else if(++tries>150) clearInterval(iv);
   }, 2000);
 })();
+
+/* TEST MODE ONLY, directors only: one small line under the build number saying which address
+   this is and what the last handover did, so a phone test needs no guessing. Delete with the
+   test link once YZ_HANDOVER is "on". Function declaration: hoisted, so the block above can call it. */
+function yzDiag(OLD_HOST){
+  if(YZ_HANDOVER!=="test") return;
+  var onOld=(location.hostname===OLD_HOST), nav="", ref="";
+  try{ var n=performance.getEntriesByType("navigation")[0]; nav=n?n.type:""; }catch(_){}
+  try{ ref=document.referrer?new URL(document.referrer).hostname:"none"; }catch(_){ ref="?"; }
+  var loaded=Date.now();
+  function ago(t){ var sec=Math.round((Date.now()-t)/1000); return sec<90?sec+"s ago":Math.round(sec/60)+" min ago"; }
+  var tries=0, iv=setInterval(function(){
+    var role=""; try{ role=(ME && ME.role)||""; }catch(_){}
+    var el=document.getElementById("yzDiag");
+    if(!el || !/director|manager/i.test(role)){ if(++tries>150) clearInterval(iv); return; }
+    var t="", J=function(k){ try{ return JSON.parse(localStorage.getItem(k)||"null"); }catch(_){ return null; } };
+    var alone=false; try{ alone=(navigator.standalone===true)||matchMedia("(display-mode: standalone)").matches; }catch(_){}
+    if(onOld){
+      var L=J("mhq_yz_left");
+      t="OLD address"+(alone?" · icon":" · browser");
+      if(L && L.t) t+=" · left for the new address "+ago(L.t)+" ("+Math.round(L.len/1024)+"k) · this page opened "+ago(loaded)+" by "+(nav||"?")+" from "+ref;
+    } else {
+      var A=J("mhq_yz_arrived");
+      t="<b style=\"color:#1a7f4b\">NEW address</b>"+(alone?" · icon":" · browser");
+      if(A && A.t) t+=A.bad?" · handover arrived "+ago(A.t)+" but could not be read":" · sign-in arrived "+ago(A.t)+" (saved "+A.got+", already here "+A.had+", "+Math.round((A.len||0)/1024)+"k)";
+      else t+=" · no handover has arrived here";
+    }
+    el.innerHTML=t;
+  }, 2000);
+}
 
 /* A tapped sign-in link asks for one tap before it is spent (scanners open
    links, they don't tap). Calls go() once, then gets out of the way. */
