@@ -2151,7 +2151,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·f</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-19·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -6034,12 +6034,16 @@ function chDayHtml(){
   if(!CHDAY.entries.length) return '<div style="font-size:17px;color:var(--muted)">Nothing logged today yet.</div>';
   var rows=CHDAY.entries.map(function(e){
     var t = e.running ? ('<span class="el">'+chElapsed(e.start)+'</span> running')
-                      : (esc(e.start)+'\u2013'+esc(e.finish)+(e.breakMins?(' \u00b7 '+e.breakMins+'m break'):''));
+                      : (e.start ? (esc(e.start)+'\u2013'+esc(e.finish)+(e.breakMins?(' \u00b7 '+e.breakMins+'m break'):'')) : 'hours only');
+    /* One block of hours on two jobs showed the first job only, and no boat (Trish, 19 Dec 2026). */
+    var also2=String(e.alsoTasks||"").split("\n").filter(Boolean);
     var jk2=String(e.jobKey||"").replace(/'/g,"\\'");
     return '<div class="chrow'+(e.jobKey?" tap":"")+'"'+
       (e.jobKey?(' onclick="mhOpenJob(\''+esc(jk2)+'\')"'):'')+
       '><div class="t"><b>'+esc(e.task||"(job)")+'</b><span>'+
-      (e.code?(esc(e.code)+' \u00b7 '):'')+t+'</span></div>'+
+      (e.vessel?(esc(e.vessel)+' \u00b7 '):'')+(e.code?(esc(e.code)+' \u00b7 '):'')+t+'</span>'+
+      (also2.length?('<span style="display:block;margin-top:3px;white-space:normal;color:var(--ink,#333)">\u2021 also: '+
+        also2.map(function(x){ return esc(x); }).join(' \u00b7 ')+' \u00b7 same hours, counted once</span>'):'')+'</div>'+
       '<div class="h">'+(e.running?'\u2014':chFmt(e.hours))+'</div>'+
       (e.running?'':'<button class="ed" title="Fix times" onclick="event.stopPropagation();ehOpen(\''+esc(e.entryId)+'\')">\u270e</button>')+
       (e.running?'':'<button class="ed del" title="Delete this entry" onclick="event.stopPropagation();chDel(\''+esc(e.entryId)+'\')">\u2715</button>')+
@@ -6052,7 +6056,8 @@ function chDayHtml(){
       'Clocked on the boat: <b>'+chFmt(CHDAY.shiftHours)+'</b> \u00b7 logged on jobs: <b>'+chFmt(CHDAY.loggedHours)+'</b>'+
       (Math.abs(u)<0.26 ? ' \u2014 that ties up.' : (u>0 ? (' \u2014 <b>'+chFmt(u)+'</b> not on a job yet.') : ' \u2014 more on jobs than clocked.'))+'</div>';
   }
-  return rows+'<div class="chtot" style="margin-top:11px">Today: '+chFmt(CHDAY.loggedHours)+' across '+CHDAY.count+' job'+(CHDAY.count===1?'':'s')+'</div>'+gap;
+  var nJobs=CHDAY.entries.reduce(function(n,e){ return n+1+String(e.alsoTasks||"").split("\n").filter(Boolean).length; },0);
+  return rows+'<div class="chtot" style="margin-top:11px">Today: '+chFmt(CHDAY.loggedHours)+' across '+nJobs+' job'+(nJobs===1?'':'s')+'</div>'+gap;
 }
 function chEdit(entryId){
   var e=(CHDAY&&CHDAY.entries||[]).filter(function(x){return x.entryId===entryId;})[0]; if(!e) return;
@@ -7210,6 +7215,21 @@ function renderMine(){
 // Urgent on-open prompt: crew have task(s) assigned to them but not yet accepted.
 // Takes priority over the general tag/updates pop-up, and re-shows each app open until accepted.
 var _acceptPromptShown=false;
+/* The next one of a repeating job is raised by itself the moment today's is finished, to the same people.
+   Whoever has just done that job today (finished it, or put hours on it) is not asked to accept it today
+   (Trish, 19 Dec 2026). It still sits in My Tasks, and the pop-up is back from tomorrow if it isn't accepted. */
+function acptJustDone(j,me){
+  var td=sdToday(), v=String(j.vessel||"").toLowerCase().trim(), c=String(j.code||"").toLowerCase().trim(); if(!v||!c) return false;
+  var same=function(vv,cc){ return String(vv||"").toLowerCase().trim()===v && String(cc||"").toLowerCase().trim()===c; };
+  if((CREWJOBS||[]).some(function(k){ return k.key!==j.key && String(k.completed||"")===td && same(k.vessel,k.code) &&
+       String(k.allocatedTo||"").toLowerCase().indexOf(me)>=0 &&
+       (String((k.accepted&&k.accepted.by)||"").toLowerCase().indexOf(me)>=0 ||
+        (k.comments||[]).some(function(m){ return String(m.by||"").toLowerCase().indexOf(me)>=0; })); })) return true;   /* finished by ME, not just shared with me */
+  return ((typeof CHDAY!=="undefined"&&CHDAY&&CHDAY.entries)||[]).some(function(e){
+    if(same(e.vessel,e.code)) return true;
+    return String(e.vessel||"").toLowerCase().trim()===v && String(e.alsoTasks||"").split("\n").some(function(x){
+      return String(x).split(" \u00b7 ")[0].toLowerCase().trim()===c; }); });
+}
 function checkPendingAccepts(){
   if(_acceptPromptShown) return;
   var me=(ME.name||"").toLowerCase().replace(/\s*\(test\)/,"").trim(); if(!me) return;
@@ -7219,6 +7239,7 @@ function checkPendingAccepts(){
     if(!j.allocatedTo || j.allocatedTo.toLowerCase().indexOf(me)<0) return false;
     if(j.accepted && j.accepted.by) return false;
     if(wlAwaitingMHQ(j)) return false;          // not approved here yet — not theirs to accept
+    if(acptJustDone(j,me)) return false;        // I have just done this one today
     return hubBucket(j.status)!=="Done";
   }).map(function(j){ return {j:j, off:false}; });
   // (2) tasks Marine HQ has offered that I can approve/accept.
