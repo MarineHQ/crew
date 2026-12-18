@@ -2149,7 +2149,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·d</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·e</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -3890,7 +3890,7 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
     var role=""; try{ role=(ME && ME.role)||""; }catch(_){}
     var el=document.getElementById("yzTry");
     if(el && /director|manager/i.test(role)){
-      el.innerHTML=' · <a onclick="yzHandoverNow()">try the new address</a>';
+      el.innerHTML='<a onclick="yzHandoverNow()" style="display:block;margin:20px auto 4px;padding:8px 0">try the new address</a>';   // its own line, well clear of "tap to update"
       clearInterval(iv);
     } else if(++tries>150) clearInterval(iv);
   }, 2000);
