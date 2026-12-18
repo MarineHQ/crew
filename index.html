@@ -2140,7 +2140,7 @@ button:active{ filter: brightness(.93); }
     </div>
 
     <div id="apiBar"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-18·b</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span></div>
 
   </div>
 
@@ -3806,7 +3806,10 @@ document.addEventListener("visibilitychange", function(){
    in the link's # part (never sent to any server); the new address saves it, wipes it from
    the address bar at once, and signs in as usual. Nobody types anything.
    YZ_HANDOVER: "off" = nothing happens; "test" = only when the old address is opened with
-   ?handover=1; "on" = every phone moves the next time it opens the old address.
+   ?handover=1, or a director taps "try the new address" beside the build number (the way to
+   test from a Home Screen icon: on iPhone the icon keeps its own sign-in, apart from Safari,
+   and has no address bar to type ?handover=1 into); "on" = every phone moves the next time
+   it opens the old address.
    Never moves while photos are still waiting to upload (they would be left behind). */
 var YZ_HANDOVER="test";
 var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
@@ -3830,7 +3833,7 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
   // 2. On the OLD address: pass the sign-in across once the page has settled.
   if(location.hostname!==OLD_HOST || YZ_HANDOVER==="off") return;
   if(new URLSearchParams(location.search).get("token")) return;            // a sign-in link: finish it here first
-  if(YZ_HANDOVER==="test" && new URLSearchParams(location.search).get("handover")!=="1") return;
+  var testOnly=(YZ_HANDOVER==="test" && new URLSearchParams(location.search).get("handover")!=="1");
   function photosWaiting(){
     return new Promise(function(res){
       try{
@@ -3850,9 +3853,9 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
       }catch(_){ res(1); }
     });
   }
-  setTimeout(function(){
+  function go(byHand){
     photosWaiting().then(function(n){
-      if(n) return;                                                          // photos first; moves on a later open
+      if(n){ if(byHand){ try{ toast("Photos are still uploading. Try again when they have finished."); }catch(_){} } return; }   // photos first; moves on a later open
       var k={};
       try{
         for(var i=0;i<localStorage.length;i++){
@@ -3863,7 +3866,18 @@ var YZ_NEW_HOME="https://marinehq.crew.yachtisee.com/";
       var p=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,k:k})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
       location.replace(YZ_NEW_HOME+"#yzh="+p);
     });
-  }, 1500);
+  }
+  if(!testOnly){ setTimeout(function(){ go(false); }, 1500); return; }
+  // Test mode, opened the normal way: directors get a link beside the build number.
+  window.yzHandoverNow=function(){ go(true); };
+  var tries=0, iv=setInterval(function(){
+    var role=""; try{ role=(ME && ME.role)||""; }catch(_){}
+    var el=document.getElementById("yzTry");
+    if(el && /director|manager/i.test(role)){
+      el.innerHTML=' · <a onclick="yzHandoverNow()">try the new address</a>';
+      clearInterval(iv);
+    } else if(++tries>150) clearInterval(iv);
+  }, 2000);
 })();
 
 /* A tapped sign-in link asks for one tap before it is spent (scanners open
