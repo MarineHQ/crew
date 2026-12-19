@@ -1082,7 +1082,7 @@ function renderCerts(){
       return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f0f3f8">'+
         '<div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(c.title)+'</b>'+
         (c.number?('<span style="color:#5a6b85;font-size:12px"> · No. '+esc(c.number)+'</span>'):'')+
-        (c.file&&c.file.url?(' <a href="'+esc(c.file.url)+'" target="_blank" rel="noopener" style="font-size:12px">📄</a>'):'')+'</div>'+
+        (c.file&&c.file.url?(' <span data-priv><a href="'+esc(c.file.url)+'" target="_blank" rel="noopener" style="font-size:12px" data-doc-title="'+esc(c.title)+'">📄</a></span>'):'')+'</div>'+
         '<span style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:20px;white-space:nowrap;color:'+s.col+';background:'+s.bg+'">'+s.label+'</span></div>';
     }).join("")+'</div>';
   });
@@ -1098,6 +1098,43 @@ setInterval(function(){ if(!document.hidden) loadAll(); }, 120000);           //
 document.addEventListener("visibilitychange", function(){                       // back on the tab → catch up if it's been a while
   if(!document.hidden && Date.now()-LAST_LOAD > 60000) loadAll();
 });
+</script>
+<script src="./doc-viewer.js?v=2026-12-19-c"></script>
+<script>
+/* PRIVATE FILES (19 Dec 2026). Certificates, signatures and receipts are no longer
+   open to anyone with the link, so Google will not hand the picture to a phone.
+   When a Google picture fails to load we ask our own server for it, signed in as
+   this person. Kept in memory only, three at a time. Links marked data-priv open
+   in the viewer inside the app. */
+(function(){
+  var GOT={}, Q=[], busy=0;
+  function cred(){ return KEY?("&key="+encodeURIComponent(KEY)):""; }
+  function next(){
+    if(busy>=3||!Q.length) return; busy++;
+    var q=Q.shift(), done=function(){ busy--; next(); };
+    fetch(API+"?fn=crewfile&id="+encodeURIComponent(q.id)+q.cred+"&_="+Date.now()).then(function(r){ return r.json(); }).then(function(j){
+      if(!j||!j.ok||!/^image\//.test(j.mime||"")) return q.res("");
+      var b=atob(j.data), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+      q.res(URL.createObjectURL(new Blob([u],{type:j.mime})));
+    }).catch(function(){ delete GOT[q.key]; q.res(""); }).then(done,done);
+  }
+  function get(id){
+    var c=cred(); if(!c) return Promise.resolve("");
+    var key=id+c;                                    // a different person signed in starts again
+    if(!GOT[key]) GOT[key]=new Promise(function(res){ Q.push({id:id,cred:c,key:key,res:res}); next(); });
+    return GOT[key];
+  }
+  document.addEventListener("error", function(ev){
+    var t=ev.target; if(!t||t.tagName!=="IMG") return;
+    var src=t.getAttribute("src")||"", m=/^https:\/\/(?:lh3\.googleusercontent\.com\/d\/|drive\.google\.com\/thumbnail\?id=)([A-Za-z0-9_-]{20,})/.exec(src);
+    if(!m) return;
+    get(m[1]).then(function(u){
+      if(!u || t.getAttribute("src")!==src) return;  // the box has moved on to another picture
+      t.classList.remove("imgerr"); if(t.style.display==="none") t.style.display=""; t.src=u;
+    });
+  }, true);
+  MHQDoc.init({ api:API, query:cred });
+})();
 </script>
 </body>
 </html>

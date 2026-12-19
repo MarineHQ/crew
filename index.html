@@ -2151,7 +2151,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-19·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-19·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -7395,6 +7395,7 @@ function updateJobsBadge(){
 // <img>, and the /view link for tap-to-open-full. Works for old + new saves.
 function driveId(u){ u=(u||"").toString(); var m=/[?&]id=([^&]+)/.exec(u)||/\/d\/([^/=?]+)/.exec(u)||/\/file\/d\/([^/=?]+)/.exec(u); return m?m[1]:""; }
 function driveImg(u){ var id=driveId(u); return id?("https://lh3.googleusercontent.com/d/"+id+"=w1600"):(u||""); }   // direct 200, renders inline
+function isRcpt(x){ return /^Receipt \u2014 .* \u2014 \$[\d,.]+/.test((x&&x.name)||""); }   // same test as the server
 function driveView(u){ var id=driveId(u); return id?("https://drive.google.com/file/d/"+id+"/view"):(u||""); }
 // Is this attachment an image? (so doc-uploaded photos still show as thumbnails)
 function isImgFile(name, url){ return /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)(\?|$)/i.test((name||"").toString()) || /image\//i.test((name||"").toString()); }
@@ -7673,7 +7674,7 @@ function lbSetLane(lane){
 /* Move ALL photos or docs on a job to one lane in a single tap (directors) */
 function bulkLane(key, kind, lane){
   apiPost({action:"crewJobAttAudAll", email:ME.email, code:ME.code, jobKey:key, kind:kind, aud:lane}).then(function(r){
-    if(r&&r.ok){ toast("All "+(kind==="doc"?"documents":"photos")+" → "+LANE_META[lane].ic+" "+LANE_META[lane].lbl);
+    if(r&&r.ok){ toast("All "+(kind==="doc"?"documents":"photos")+" → "+LANE_META[lane].ic+" "+LANE_META[lane].lbl+(r.held?(" · 🧾 "+r.held+" receipt"+(r.held>1?"s":"")+" kept back"):""));
       var j=wlFind(key); if(j){ if(kind==="doc"&&r.docs)j.docs=r.docs; if(kind!=="doc"&&r.photos)j.photos=r.photos; } openWLJob(key); loadJobs(); }
     else toast((r&&r.error)||"Couldn’t move");
   }).catch(function(){ toast("Couldn’t connect"); });
@@ -10038,7 +10039,7 @@ function openWLJob(key){
   var _fileDocs=_docs.filter(function(d){return !isImgFile(d.name,d.url);});
   var docHTML=
     (_imgDocs.length?('<div class="photos">'+_imgDocs.map(function(dd){return '<div class="ph"><img src="'+esc(driveImg(dd.url))+'" alt="" loading="lazy" onerror="this.classList.add(\'imgerr\')" onclick="window.open(\''+esc(driveView(dd.url))+'\',\'_blank\')" style="cursor:pointer"><small>'+esc(dd.by?firstName(dd.by):(dd.name||"photo"))+(dd.at?(' · '+relTime(dd.at)):'')+'</small>'+(isMgrRole()?('<button class="tophoto" title="This is a photo \u2014 move it into Photos" onclick="event.stopPropagation();wlAttToPhoto(\''+esc(key)+'\',\''+esc(String(dd.url).replace(/'/g,"\\'"))+'\')">\u2192 Photos</button>'):'')+(wlMayDel(dd)?'<button class="attdel" title="Remove" onclick="event.stopPropagation();wlDelAtt(\''+esc(key)+'\',\''+esc(dd.url)+'\',\'doc\')">✕</button>':'')+(isMgrRole()?lanePill(dd.aud):'')+'</div>';}).join("")+'</div>'):'')
-    +(_fileDocs.length?_fileDocs.map(function(dd){return '<div class="docrowitem"><a class="docitem" href="'+esc(driveView(dd.url))+'" target="_blank" rel="noopener"><span class="ic">📄</span><span class="docmain">'+esc(dd.name||"document")+(dd.by?('<span class="docby">'+esc(firstName(dd.by))+(dd.at?(' · '+fmtDateTime(dd.at)):'')+'</span>'):'')+'</span></a>'+(wlMayDel(dd)?'<button class="attdel doc" title="Remove" onclick="wlDelAtt(\''+esc(key)+'\',\''+esc(dd.url)+'\',\'doc\')">✕</button>':'')+(isMgrRole()?lanePill(dd.aud):'')+'</div>';}).join(""):'')
+    +(_fileDocs.length?_fileDocs.map(function(dd){return '<div class="docrowitem"'+(isRcpt(dd)?' data-priv':'')+'><a class="docitem" href="'+esc(driveView(dd.url))+'" target="_blank" rel="noopener"><span class="ic">📄</span><span class="docmain">'+esc(dd.name||"document")+(dd.by?('<span class="docby">'+esc(firstName(dd.by))+(dd.at?(' · '+fmtDateTime(dd.at)):'')+'</span>'):'')+'</span></a>'+(wlMayDel(dd)?'<button class="attdel doc" title="Remove" onclick="wlDelAtt(\''+esc(key)+'\',\''+esc(dd.url)+'\',\'doc\')">✕</button>':'')+(isMgrRole()?lanePill(dd.aud):'')+'</div>';}).join(""):'')
     +'';
   /* Oldest first, by when it was SAID — not the order it happens to sit in the
      cell. A note moved from another job carries its original date, so array
@@ -14447,7 +14448,7 @@ function rcptPaint(key){
 function rcptListHtml(key){
   var list=RCPTS[key];
   if(!list) return '<div style="font-size:17px;color:var(--muted)">Loading…</div>';
-  if(!list.length) return '<div style="font-size:17px;color:var(--muted)">No receipts on this job yet.</div>';
+  if(!list.length) return '<div style="font-size:17px;color:var(--muted)">'+(isMgrRole()?'No receipts on this job yet.':'You haven\u2019t added a receipt to this job yet.')+'</div>';
   var paidLbl={mhq:"🏢 Marine HQ",owner:"👤 Owner",crew:"👷"};
   return list.map(function(rc){
     var who=(rc.paidBy==="crew") ? ("👷 "+esc(firstName(rc.paidName||rc.by||""))) : (paidLbl[rc.paidBy]||"");
@@ -14456,7 +14457,7 @@ function rcptListHtml(key){
     var chg = (isMgrRole() && rc.charge && rc.paidBy!=="owner")
       ? ('<span class="docby">charged $'+rc.charge.toFixed(2)+' ex GST</span>') : '';
     var reimb = rc.reimbursement ? ('<span class="docby">💳 '+esc(rc.reimbursement)+'</span>') : '';
-    return '<div class="docrowitem"><a class="docitem" href="'+esc(driveView(rc.url))+'" target="_blank" rel="noopener">'+
+    return '<div class="docrowitem" data-priv><a class="docitem" href="'+esc(driveView(rc.url))+'" target="_blank" rel="noopener">'+
       '<span class="ic">🧾</span><span class="docmain">$'+rc.amount.toFixed(2)+' · '+esc(rc.desc||"receipt")+
       (rc.supplier?(' — '+esc(rc.supplier)):'')+
       '<span class="docby">'+who+(rc.date?(' · '+esc(rc.date)):'')+(rc.category?(' · '+esc(rc.category)):'')+'</span>'+
@@ -16524,7 +16525,7 @@ function certCard(c){
     '<div class="cbody"><h3>'+esc(c.title)+'</h3>'+
     (sub.length?('<div class="csub">'+sub.join(" · ")+'</div>'):'')+
     (c.notes?('<div class="csub">'+esc(c.notes)+'</div>'):'')+
-    (c.file?('<div class="csub"><a href="'+esc(c.file.url)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">📄 View the certificate ↗</a></div>'):'')+
+    (c.file?('<div class="csub" data-priv><a href="'+esc(c.file.url)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">📄 View the certificate ↗</a></div>'):'')+
     '<div><span class="certpill '+st.cls+'">'+st.label+'</span></div></div>'+
     ((certMine(c)||isMgrRole())?('<button class="certdel" title="Remove" onclick="event.stopPropagation();certDelete(\''+esc(c.id)+'\')">✕</button>'):'')+
     '</div>';
@@ -16578,7 +16579,7 @@ function inductTable(){
     var d=c?(c.issued||c.added||""):"";
     return '<tr><td style="padding:7px 10px;border-top:1px solid var(--line)">'+esc(n)+'</td>'+
       '<td style="padding:7px 10px;border-top:1px solid var(--line)">'+(c?('<span class="certpill '+certStatus(c).cls+'">'+(certStatus(c).cls==="exp"?"✗ ":"✓ ")+esc(certStatus(c).label)+'</span>'):'<span class="certpill exp">✗ Not uploaded</span>')+'</td>'+
-      '<td style="padding:7px 10px;border-top:1px solid var(--line)">'+(c?(esc(d?fmtDate(d):"")+(c.file?' · <a href="'+esc(c.file.url)+'" target="_blank" rel="noopener">view ↗</a>':'')):'')+'</td></tr>';
+      '<td style="padding:7px 10px;border-top:1px solid var(--line)">'+(c?(esc(d?fmtDate(d):"")+(c.file?' · <span data-priv><a href="'+esc(c.file.url)+'" target="_blank" rel="noopener">view ↗</a></span>':'')):'')+'</td></tr>';
   }).join("");
   return '<table style="width:100%;border-collapse:collapse;font-size:17px;background:#fff;border:1px solid var(--line);border-radius:12px"><tr style="text-align:left;color:var(--muted);font-size:15.5px;text-transform:uppercase">'+
     '<th style="padding:8px 10px">Crew</th><th style="padding:8px 10px">Induction</th><th style="padding:8px 10px">Done</th></tr>'+rows+'</table>';
@@ -17172,6 +17173,43 @@ setInterval(function(){ if(navigator.onLine) MHQQ.drain(); }, 45000);
 
 // live tick for the running shift timer
 setInterval(tickClock, 1000);
+</script>
+<script src="./doc-viewer.js?v=2026-12-19-c"></script>
+<script>
+/* PRIVATE FILES (19 Dec 2026). Certificates, signatures and receipts are no longer
+   open to anyone with the link, so Google will not hand the picture to a phone.
+   When a Google picture fails to load we ask our own server for it, signed in as
+   this person. Kept in memory only, three at a time. Links marked data-priv open
+   in the viewer inside the app. */
+(function(){
+  var GOT={}, Q=[], busy=0;
+  function cred(){ return (typeof ME!=="undefined"&&ME&&ME.code)?("&code="+encodeURIComponent(ME.code)):""; }
+  function next(){
+    if(busy>=3||!Q.length) return; busy++;
+    var q=Q.shift(), done=function(){ busy--; next(); };
+    fetch(API+"?fn=crewfile&id="+encodeURIComponent(q.id)+q.cred+"&_="+Date.now()).then(function(r){ return r.json(); }).then(function(j){
+      if(!j||!j.ok||!/^image\//.test(j.mime||"")) return q.res("");
+      var b=atob(j.data), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+      q.res(URL.createObjectURL(new Blob([u],{type:j.mime})));
+    }).catch(function(){ delete GOT[q.key]; q.res(""); }).then(done,done);
+  }
+  function get(id){
+    var c=cred(); if(!c) return Promise.resolve("");
+    var key=id+c;                                    // a different person signed in starts again
+    if(!GOT[key]) GOT[key]=new Promise(function(res){ Q.push({id:id,cred:c,key:key,res:res}); next(); });
+    return GOT[key];
+  }
+  document.addEventListener("error", function(ev){
+    var t=ev.target; if(!t||t.tagName!=="IMG") return;
+    var src=t.getAttribute("src")||"", m=/^https:\/\/(?:lh3\.googleusercontent\.com\/d\/|drive\.google\.com\/thumbnail\?id=)([A-Za-z0-9_-]{20,})/.exec(src);
+    if(!m) return;
+    get(m[1]).then(function(u){
+      if(!u || t.getAttribute("src")!==src) return;  // the box has moved on to another picture
+      t.classList.remove("imgerr"); if(t.style.display==="none") t.style.display=""; t.src=u;
+    });
+  }, true);
+  MHQDoc.init({ api:API, query:cred });
+})();
 </script>
 </body>
 </html>
