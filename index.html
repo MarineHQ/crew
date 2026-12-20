@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en-AU">
-<head>
+<head><script>/* YZ-GUARD */(function(){var H="functions/v1/crew",F=window.fetch,d="";
+try{d=localStorage.getItem("yz_dev")||"";if(!/^[a-f0-9]{32}$/.test(d)){d=Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)),function(b){return("0"+b.toString(16)).slice(-2)}).join("");localStorage.setItem("yz_dev",d);}}catch(e){}
+function say(t){if(!document.body||document.getElementById("yzGuard"))return;var b=document.createElement("div");b.id="yzGuard";b.setAttribute("role","alert");b.style.cssText="position:fixed;left:16px;right:16px;bottom:24px;z-index:2147483647;max-width:420px;margin:0 auto;background:#fff;color:#1a2b5c;border:1px solid #d9dee8;border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.2);font:16px/1.45 Arial,sans-serif";
+var p=document.createElement("div");p.textContent=t;var x=document.createElement("button");x.type="button";x.textContent="OK";x.style.cssText="margin-top:12px;padding:10px 24px;border:0;border-radius:8px;background:#1a2b5c;color:#fff;font:700 16px Arial,sans-serif";x.onclick=function(){b.remove()};b.appendChild(p);b.appendChild(x);document.body.appendChild(b);}
+window.fetch=function(u,o){var s=typeof u==="string"?u:(u&&u.href)||"";if(!s||s.indexOf(H)<0)return F.apply(this,arguments);
+if(d)s+=(s.indexOf("?")<0?"?":"&")+"yd="+d;return F.call(window,s,o).then(function(r){if(r.status!==429)return r;return r.json().catch(function(){return{}}).then(function(j){say(j.error||"Too many wrong tries. Please wait 15 minutes.");throw new Error("too many tries");});});};})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -2151,7 +2156,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-19·c</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-20·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -3377,7 +3382,7 @@ var TODAY = "2026-07-19";
 })();
 
 /* ---- live backend (Marine HQ Apps Script web app) ---- */
-var API = "https://script.google.com/macros/s/AKfycbx5sC5b4rIF1tcMPWRdM9hpc8Lwj26TP7w8ikc0nR1KLyYNDv0CagCZYD3uBfmbQCxh/exec";
+var API = "https://rzodbxtfeuihsrfhvwpy.supabase.co/functions/v1/crew";
 var TEST_EMAIL = "";
 /* ── reads are answered from this phone first ──────────────────────────
    Every call to Google takes 3–7 s whatever it does (that is the platform,
