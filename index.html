@@ -2156,7 +2156,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-20·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-21·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -3453,6 +3453,7 @@ function apiGet(params){
   return Promise.resolve(ent.d);                           // instant: last copy, fresh one lands underneath
 }
 function apiPost(body){
+  try{ if(body&&body.action) locOnJob(body.action); }catch(_){}
   _apiWrote(); _apiBar(true);
   return fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)}).then(function(r){return r.json();})
     .then(function(d){ _apiWrote(); _apiBar(false);
@@ -13341,6 +13342,24 @@ function locSend(kind,cb){
     clearTimeout(g); locLast=Date.now();
     apiPost({action:"crewLocPing", email:ME.email, code:ME.code, lat:p.coords.latitude, lng:p.coords.longitude, acc:Math.round(p.coords.accuracy||0), kind:kind}).then(fin,fin);
   }, function(){ clearTimeout(g); fin(); }, {enableHighAccuracy:true, timeout:5000, maximumAge:30000});
+}
+/* PIN ON EVERY JOB TAP (Trish, 21 Dec 2026). Tyrone clocked in at the marina at 7:30,
+   drove to Manta Ray at Southport, and the map kept showing the marina because a web
+   app only gets a location while it is open. Now, while someone is clocked on, any
+   job action (Start, Stop, status, note, comment, photo note, log work, receipt...)
+   also saves a location point, so the trail follows them to the boat they actually
+   work on. At most one point a minute; never blocks or slows the action itself. */
+var LOC_ON_JOB={crewTaskStart:1,crewTaskStop:1,crewJobStatus:1,crewJobComment:1,crewJobPhotoNote:1,
+  crewJobPhotoCaption:1,crewJobPhotoTag:1,crewJobSubNote:1,crewJobRecord:1,crewJobDesc:1,crewJobSignoff:1,
+  crewWorkLog:1,crewHoursLog:1,crewRaiseJob:1,crewReceipt:1,crewJobAccept:1,crewJobClaim:1,
+  conditionSave:1,oneOffCheck:1,oneOffSave:1,oneOffStatus:1,tripArrive:1,tripLog:1,tripPhotoAdd:1};
+var locJobLast=0;
+function locOnJob(a){
+  if(!LOC_ON_JOB[a]) return;
+  var c=ME&&ME.clock; if(!c||!c.in) return;
+  if(Date.now()-locJobLast<60000) return;
+  locJobLast=Date.now();
+  setTimeout(function(){ locSend("ping"); }, 0);
 }
 function locTick(){ var c=ME&&ME.clock; if(document.hidden||!c||!c.in) return; if(Date.now()-locLast>=LOC_EVERY) locSend("ping"); }
 setInterval(locTick,30000);
