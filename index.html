@@ -1905,6 +1905,8 @@ button:active{ filter: brightness(.93); }
   </div>
 
   <div class="wrap">
+    <!-- 🔴 URGENT: directors only, on every tab (the server refuses everyone else) -->
+    <div id="urgHost"></div>
     <!-- JOBS -->
     <div id="tab-jobs">
       <div class="hello" id="jobsHello"></div>
@@ -2156,7 +2158,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-21·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-22·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -2278,6 +2280,7 @@ button:active{ filter: brightness(.93); }
   <input type="file" id="r_dcIn" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,image/*" multiple style="display:none" onchange="stagedAdd('r_dc',this)">
   <button type="button" class="rjmore" id="r_moreBtn" onclick="rjMore()">＋ add detail</button>
   <textarea class="fld-ta rjf" id="r_desc" placeholder="Where it is, what you noticed…" hidden></textarea>
+  <label class="urgtick"><input type="checkbox" id="r_urgent"><span>🔴 Urgent<small>Fuel leak, water in the bilge, not safe to use. Alerts the directors now.</small></span></label>
   <button class="go" onclick="submitRaise(false)">✓ Submit job</button>
   <button class="go" style="background:#fff;color:var(--navy);border:1.5px solid var(--navy)" onclick="submitRaise(true)">＋ Submit &amp; add another</button>
   <div id="r_done" class="rjdone" hidden></div>
@@ -2708,6 +2711,27 @@ button:active{ filter: brightness(.93); }
    above the worklist so it is read before the first job is opened, and it goes
    the minute the job that ends it is signed off. */
 .copwrap{margin:0 4px 14px}
+/* 🔴 URGENT — the directors' red box (Trish, 22 Dec 2026). Same shape as a
+   condition of operation, red, and above everything on every tab. */
+.urgbox{margin:0 4px 14px;background:#fef2f2;border:1.5px solid #f3a9a9;border-left:5px solid #b91c1c;border-radius:12px;box-shadow:0 2px 8px rgba(185,28,28,.12)}
+.urgbox summary{display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;list-style:none;font-size:15.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#991b1b}
+.urgbox summary::-webkit-details-marker{display:none}
+.urgbox .urgn{background:#b91c1c;color:#fff;border-radius:999px;padding:1px 9px;letter-spacing:0}
+.urgbox .urgchev{margin-left:auto;transition:transform .15s}
+.urgbox[open] .urgchev{transform:rotate(180deg)}
+.urgit{padding:12px 14px;border-top:1px solid #f6caca}
+.urgit b{display:block;font-size:17px;color:#7f1d1d;line-height:1.35}
+.urgit p{margin:3px 0 0;font-size:16px;color:var(--ink,#1f2937);line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.urgit small{display:block;margin-top:3px;font-size:14.5px;color:#7a4a4a}
+.urgacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.urgacts button,.urgadd{font:inherit;font-size:15.5px;font-weight:800;border-radius:999px;padding:8px 14px;cursor:pointer;border:1.5px solid #b91c1c;background:#fff;color:#991b1b}
+.urgacts button.main{background:#b91c1c;color:#fff}
+.urgfoot{padding:10px 14px 12px;border-top:1px solid #f6caca}
+.urgnone{margin:0 4px 12px;text-align:right}
+.urgnone .urgadd{border-color:#e5b4b4;padding:5px 12px;font-size:14.5px}
+.urgtick{display:flex;align-items:center;gap:10px;margin:12px 0 4px;padding:12px 13px;border:1.5px solid #f3a9a9;background:#fef2f2;border-radius:12px;color:#991b1b;font-weight:800;font-size:16px;cursor:pointer}
+.urgtick input{width:22px;height:22px;accent-color:#b91c1c;flex:none}
+.urgtick span small{display:block;font-weight:500;color:#7a4a4a;font-size:14.5px}
 .copbar{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 .copbar h4{margin:0;font-size:15.5px;letter-spacing:1.2px;text-transform:uppercase;color:#8a5a08;font-weight:800}
 /* The heading is uppercased by .copbar h4, which turned Trish's "CoO-" into
@@ -2846,6 +2870,20 @@ button:active{ filter: brightness(.93); }
   <button class="cancel" id="cop_done" style="background:var(--ok);color:#fff;display:none" onclick="copResolve()">Mark resolved — she runs normally again</button>
   <button class="cancel" id="cop_del" style="background:#b91c1c;color:#fff;display:none" onclick="copRemove()">Delete (typed in error)</button>
   <button class="cancel" onclick="closeModal('copModal')">Cancel</button>
+</div></div>
+
+<!-- Directors: put something on the red Urgent box -->
+<div class="modal" id="urgModal"><div class="card2">
+  <h3>🔴 Add something urgent</h3>
+  <p class="mhint">Only directors see this. The other directors get a phone alert when you save.</p>
+  <label class="fld">Yacht</label>
+  <select class="fld-in" id="urg_vessel"></select>
+  <label class="fld">What is wrong</label>
+  <input class="fld-in" id="urg_title" maxlength="120" placeholder="e.g. Port engine overheating" autocomplete="off">
+  <label class="fld">Detail <span class="fldhint">(optional)</span></label>
+  <textarea class="fld-ta" id="urg_detail" maxlength="1000" placeholder="What happened, what needs doing"></textarea>
+  <button class="go" id="urg_save" style="background:#b91c1c" onclick="urgSubmit()">Save and alert directors</button>
+  <button class="cancel" onclick="closeModal('urgModal')">Cancel</button>
 </div></div>
 
 <!-- Directors: add a new task / new worklist -->
@@ -3738,6 +3776,7 @@ function doLogin(email, silent){
   }).catch(function(){ if(!silent) toast("Couldn’t connect — check your signal and try again."); });
 }
 function signOut(){
+  URGITEMS=null; _urgAt=0; renderUrgent();
   try{ MHQPush.signOut(); }catch(e){}            // stop this phone getting the last person's alerts
   var s=crewSess();
   if(s){ setCrewSess(""); try{ fetch(API + "?fn=signout&session=" + encodeURIComponent(s) + "&_=" + Date.now()); }catch(e){} }
@@ -4078,6 +4117,7 @@ function go(tab){
   document.body.classList.toggle("has-actbar", tab==="jobs");
   if(tab==="updates"){ try{ MHQPush.render(); }catch(e){} }
   var titles={jobs:["Marine HQ Crew","Your jobs, checklists & hours"],mine:["My Tasks","Just what's assigned or offered to you"],photos:["Photos","Every shot on this yacht — newest first"],updates:["Updates","Crew activity — newest first"],cal:["Calendar","Scheduled jobs by day"],fleet:["Fleet","Director view — whole operation"],maint:["Maintenance","Care schedule — directors control"],induct:["Vessel induction","Particulars & specialised gear"],sys:["Systems","Her kit — what it is, where it is"],check:["Checklists","Tick & sign off"],off:["Off-Fleet","Deliveries, polishes & callouts"],trip:["Trip Log","Passages — tanks out, hours in"],hours:["Time clock","Clock in · EOD · hours"],keys:["Keys & Fobs","Sign out · sign in"],vessel:["Engine & parts","Hour meters & spares on board"],sop:["SOP & guides","Marine HQ standards"],profile:["My profile","You & your certificates"]};
+  loadUrgent();                                    // directors' red box, above every tab
   $("hdrTitle").textContent=titles[tab][0]; $("hdrSub").textContent=titles[tab][1];
   if(tab==="jobs") loadJobs();
   if(tab==="jobs"||tab==="maint"||tab==="sys") loadCOP();   // how she has to be run, above the list
@@ -7107,6 +7147,7 @@ function startActivityWatch(){
 }
 function pollActivity(){
   if(!ME) return;
+  loadUrgent();                                    // a new urgent item shows without leaving the page
   refreshCrewNames(false);
   apiGet("fn=crewactivity&code="+encodeURIComponent(ME.code||"")+"&email="+encodeURIComponent(ME.email||"")+"&limit=80")
     .then(function(j){
@@ -10650,6 +10691,69 @@ function copFallback(v){
   return (COP_FALLBACK[(v||"").toLowerCase().trim()]||[]).slice();
 }
 
+/* ============================================================================
+   🔴 URGENT — the directors' red box (22 Dec 2026). Backend: Urgent.gs.
+   Every boat at once, whatever the boat bar says: something urgent must not be
+   hidden by a filter. The server answers directors only, so a crew member's
+   phone never receives the list, let alone shows it.
+   ============================================================================ */
+var URGITEMS=null, _urgAt=0, _urgOpen=true;
+function urgMay(){ return !!(ME && /director/i.test(ME.role||"") && !/^\s*$/.test(ME.code||"")); }
+function loadUrgent(force){
+  if(!urgMay()){ URGITEMS=null; renderUrgent(); return; }
+  if(!force && Date.now()-_urgAt<60000){ renderUrgent(); return; }
+  _urgAt=Date.now(); var me=ME.code;
+  apiGet("fn=urgent&code="+encodeURIComponent(ME.code||"")+"&email="+encodeURIComponent(ME.email||"")).then(function(j){
+    if(!ME || ME.code!==me) return;                       // signed out, or somebody else, meanwhile
+    if(j && j.ok){ URGITEMS=j.urgent||[]; renderUrgent(); }
+    else if(j && j.locked){ URGITEMS=null; renderUrgent(); }
+  }).catch(function(){ _urgAt=0; });                      // keep what is on screen; try again next time
+}
+function urgSince(u){
+  if(!u.since) return "";
+  var d=Math.floor((Date.now()-u.since)/864e5);
+  var t=d<=0?"today":(d===1?"1 day":(d<60?d+" days":Math.round(d/30)+" months"));
+  if(u.kind==="auto") return d<=0?"Since today":t+" ago";
+  return (u.kind==="crew"?"Raised by ":"Added by ")+(u.by||"Marine HQ")+(d<=0?" today":", "+t+" ago");
+}
+function renderUrgent(){
+  var h=$("urgHost"); if(!h) return;
+  if(!urgMay() || !URGITEMS){ h.innerHTML=""; return; }
+  if(!URGITEMS.length){ h.innerHTML='<div class="urgnone"><button type="button" class="urgadd" onclick="urgNew()">＋ Add urgent</button></div>'; return; }
+  h.innerHTML='<details class="urgbox"'+(_urgOpen?" open":"")+' ontoggle="_urgOpen=this.open"><summary>🔴 Urgent <span class="urgn">'+URGITEMS.length+'</span><span class="urgchev">▾</span></summary>'+
+    URGITEMS.map(function(u,i){
+      return '<div class="urgit"><b>'+esc(u.vessel)+' — '+esc(u.title)+'</b>'+(u.detail?('<p>'+esc(u.detail)+'</p>'):'')+'<small>'+esc(urgSince(u))+'</small>'+
+        '<div class="urgacts">'+(u.jobKey?'<button type="button" onclick="urgJob('+i+')">Open the job</button>':'')+
+        '<button type="button" class="main" onclick="urgDone('+i+',this)">✓ Sorted</button></div></div>'; }).join("")+
+    '<div class="urgfoot"><button type="button" class="urgadd" onclick="urgNew()">＋ Add urgent</button></div></details>';
+}
+function urgJob(i){ var u=(URGITEMS||[])[i]; if(u && u.jobKey) openFromUpdate(u.jobKey, u.vessel); }
+function urgDone(i, btn){
+  var u=(URGITEMS||[])[i]; if(!u) return;
+  if(!confirm(u.vessel+" — "+u.title+"\n\nMark this sorted? It comes off the red box for all directors."+
+    (u.kind==="auto"?"\n\nThis does not update the boat’s records. The service or expiry date still needs changing there.":(u.jobKey?"\n\nThe job itself stays on the worklist.":"")))) return;
+  if(btn) btn.disabled=true;
+  apiPost({action:"urgentSorted", email:ME.email, code:ME.code, urgKey:u.key||"", ref:u.ref||""}).then(function(r){
+    if(r && r.ok){ toast("✓ Sorted"); URGITEMS=(URGITEMS||[]).filter(function(x){ return x!==u; }); renderUrgent(); loadUrgent(true); }
+    else { if(btn) btn.disabled=false; toast((r&&r.error)||"Couldn’t update"); }
+  }).catch(function(){ if(btn) btn.disabled=false; toast("Couldn’t connect"); });
+}
+function urgNew(){
+  var v=(CURVESSEL && CURVESSEL!=="__all__") ? CURVESSEL : "";
+  $("urg_vessel").innerHTML='<option value="">Pick the yacht</option>'+vesselOpts(v).replace(/<option[^>]*value="__other__"[^>]*>[\s\S]*?<\/option>/,"");
+  $("urg_vessel").value=v; $("urg_title").value=""; $("urg_detail").value=""; $("urgModal").classList.add("show");
+}
+function urgSubmit(){
+  var v=$("urg_vessel").value, t=($("urg_title").value||"").trim(), b=$("urg_save");
+  if(!v){ toast("Pick the yacht"); return; } if(!t){ toast("Say what is wrong"); return; }
+  b.disabled=true;
+  apiPost({action:"urgentAdd", email:ME.email, code:ME.code, vessel:v, title:t, detail:($("urg_detail").value||"").trim()}).then(function(r){
+    b.disabled=false;
+    if(r && r.ok){ closeModal("urgModal"); toast("🔴 Added — directors alerted"); _urgOpen=true; loadUrgent(true); }
+    else toast((r&&r.error)||"Couldn’t save");
+  }).catch(function(){ b.disabled=false; toast("Couldn’t connect"); });
+}
+
 function copHosts(){ return ["copHostJobs","copHostMaint","copHostSys"].map(function(id){ return $(id); }).filter(Boolean); }
 
 function loadCOP(){
@@ -13857,7 +13961,7 @@ function rjFinish(){
 }
 function openRaise(){
   $("r_vessel").innerHTML=vesselOpts(ME.vessels[0]); $("r_other").style.display="none"; $("r_other").value="";
-  $("r_title").value=""; $("r_desc").value=""; stagedReset("r_ph"); stagedReset("r_dc");
+  $("r_title").value=""; $("r_desc").value=""; stagedReset("r_ph"); stagedReset("r_dc"); $("r_urgent").checked=false;
   var _d0=$("r_desc"); if(_d0) _d0.hidden=true;
   RJNUM=null; fjRender("r","",false);
   var _mb=$("r_moreBtn"); if(_mb) _mb.style.display="";
@@ -13906,10 +14010,11 @@ function submitRaise(again){
   var files=stagedFiles("r_ph"), rdocs=stagedFiles("r_dc");
   toast("Raising job…");
   var rjForKey = fjValue("r");             // the job a supplies pick-up is FOR ("" for anything else)
-  apiPost({action:"crewRaiseJob", email:ME.email, code:ME.code, vessel:vessel, title:t, desc:desc, matchNum:(RJNUM||"")}).then(fjChain(rjForKey)).then(function(r){
+  apiPost({action:"crewRaiseJob", email:ME.email, code:ME.code, vessel:vessel, title:t, desc:desc, matchNum:(RJNUM||""), urgent:!!($("r_urgent")||{}).checked}).then(fjChain(rjForKey)).then(function(r){
     if(!r||!r.ok){ toast((r&&r.error)||"Couldn’t raise the job"); return; }
     STAGED["r_ph"]=[]; STAGED["r_dc"]=[];              // handed to the upload — don't revoke the previews
     rjPlace(r, vessel).then(function(){ loadJobs(); });
+    var wasUrg=$("r_urgent").checked; $("r_urgent").checked=false; if(r.urgent) loadUrgent(true);
     afterCreate(r.key, files, rdocs);
     if(again){
       /* Stay here with the boat still chosen. The title, detail and photos clear
@@ -13930,7 +14035,7 @@ function submitRaise(again){
       return;
     }
     closeModal("raiseModal");
-    toast(r.status==="Requested" ? "🔔 Sent to Marine HQ — awaiting approval" : ("✓ Job added — "+(r.code||"")));
+    toast(wasUrg && r.urgent ? "🔴 Sent — the directors have been alerted" : r.status==="Requested" ? "🔔 Sent to Marine HQ — awaiting approval" : ("✓ Job added — "+(r.code||"")));
     if(isMgrRole() && r.vessel) CURVESSEL=r.vessel;   // jump to that boat so it's visible
     go("jobs");
   }).catch(function(){ toast("Couldn’t connect"); });
