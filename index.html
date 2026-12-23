@@ -122,6 +122,21 @@ if(d)s+=(s.indexOf("?")<0?"?":"&")+"yd="+d;return F.call(window,s,o).then(functi
   .jobbtn.reopen{background:#fff;color:var(--muted);border:1px solid var(--line)!important}
   /* .jobbtn sets color:#fff and no background — a bare one is white on white. */
   .jobbtn.receipt{background:var(--navy);color:#fff}
+  /* Receipts tab */
+  .rcmore{display:block;background:none;border:0;padding:14px 0 4px;font:inherit;font-weight:700;color:var(--muted);text-decoration:underline;cursor:pointer}
+.rtbtn{display:block;width:100%;border:0;border-radius:12px;padding:16px 14px;margin-top:12px;font:700 19px Arial,Helvetica,sans-serif;color:#fff;cursor:pointer;-webkit-appearance:none;appearance:none}
+  .rtbtn.add{background:var(--orange)} .rtbtn.fuel{background:var(--navy)}
+  .rth{font-size:19px;color:var(--navy);margin:22px 0 0}
+  .rtcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:10px}
+  .rttop{display:flex;gap:12px;cursor:pointer;color:inherit;text-decoration:none}
+  .rtpaper{width:46px;height:58px;border-radius:7px;background:#f1efe8;border:1px solid #ddd8ca;flex:none;padding:7px 6px;box-sizing:border-box}
+  .rtpaper i{display:block;height:3px;background:#b9b3a2;margin-bottom:5px} .rtpaper i:nth-child(2){width:70%} .rtpaper i:nth-child(4){width:50%}
+  .rtinfo{min-width:0;flex:1;overflow-wrap:anywhere} .rtinfo b{font-size:19px;color:var(--navy)}
+  .rtinfo .d{font-size:17px;margin:2px 0} .rtinfo .s{font-size:15.5px;color:var(--muted)}
+  .rttag{display:inline-block;font-size:15px;font-weight:700;border-radius:20px;padding:3px 11px;margin-top:7px}
+  .rttag.un{background:#fdf1dc;color:#8d560a} .rttag.ma{background:#e3f3ec;color:var(--ok)} .rttag.fu{background:#e6edf9;color:var(--blue)} .rttag.no{background:#eef1f5;color:#56636f}
+  .rttwo{display:flex;gap:8px;margin-top:11px} .rttwo button{flex:1;border-radius:9px;padding:11px 4px;font:700 16px Arial,Helvetica,sans-serif;cursor:pointer;-webkit-appearance:none;appearance:none}
+  .rttwo .m{border:1px solid var(--navy);background:var(--navy);color:#fff} .rttwo .n{border:1px solid var(--line);background:#fff;color:var(--navy)}
   /* A finished job is MARKED, never dimmed or struck out — Trish, 1 Sep 2026.
      Fading it and ruling a line through the title make completed work harder to
      read than the work still outstanding, which is backwards. Green wash, green
@@ -2131,6 +2146,13 @@ button:active{ filter: brightness(.93); }
       <div id="tripsWrap"></div>
     </div>
 
+    <!-- RECEIPTS: all crew. Add one without opening a job first (Trish, 23 Dec 2026) -->
+    <div id="tab-receipts" class="hidden">
+      <button class="rtbtn add" onclick="openReceipt('')">Add a receipt</button>
+      <button class="rtbtn fuel" id="rtFuelBtn" onclick="openReceipt('','fuel')" style="display:none">Everywhen fuel</button>
+      <div id="rtList"></div>
+    </div>
+
     <!-- KEYS & FOBS -->
     <div id="tab-keys" class="hidden">
       <div class="subbar"><h2>Keys &amp; fobs</h2><span class="count" id="kyCount"></span></div>
@@ -2158,7 +2180,7 @@ button:active{ filter: brightness(.93); }
 
     <div id="apiBar"></div>
     <div class="yzPow"><span>Powered by</span><img src="yachtisee-logo.png" alt="Yachtisee"></div>
-    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-22·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
+    <div id="buildStamp">Marine HQ Crew · build <b>2026-12-24·a</b> · <a onclick="location.href=location.pathname+'?v='+Date.now()">tap to update ↻</a><span id="yzTry"></span><div id="yzDiag" style="font-size:13.5px;margin-top:6px"></div></div>
 
   </div>
 
@@ -2543,8 +2565,8 @@ button:active{ filter: brightness(.93); }
      against it, and anyone who paid out of their own pocket had to remember to
      chase it. One photo now answers all three (Trish, 18 Sep 2026). -->
 <div class="modal" id="rcptModal"><div class="card2">
-  <h3>🧾 Add a receipt</h3>
-  <p class="mhint">Photograph the docket. It's read for you, filed against the boat's job, and priced onto the job card — and if you paid for it yourself, it goes in for reimbursement.</p>
+  <h3 id="rc_title">🧾 Add a receipt</h3>
+  <p class="mhint" id="rc_hint">Photograph the docket. It's read for you, filed against the boat's job, and priced onto the job card — and if you paid for it yourself, it goes in for reimbursement.</p>
 
   <div id="rc_jobline"></div>
 
@@ -2554,20 +2576,21 @@ button:active{ filter: brightness(.93); }
   <div id="rc_read" class="mhint" style="display:none"></div>
 
   <div id="rc_vesselWrap">
-    <label class="fld">Vessel</label>
-    <select class="fld-in" id="rc_vessel" onchange="onVesselPick('rc_vessel','rc_other')"></select>
+    <label class="fld" id="rc_vesselLbl">Vessel</label>
+    <select class="fld-in" id="rc_vessel" onchange="onVesselPick('rc_vessel','rc_other');rcptFillJobs()"></select>
     <input class="fld-in" id="rc_other" placeholder="Type the yacht name" style="display:none;margin-top:8px">
   </div>
 
-  <label class="fld">What was it for? <span class="fldhint">(this is what the owner reads on the invoice)</span></label>
+  <div id="rc_details">
+  <label class="fld" id="rc_descLbl">What was it for? <span class="fldhint">(this is what the owner reads on the invoice)</span></label>
   <textarea class="fld-ta" id="rc_desc" placeholder="e.g. 2 x Semco Gold teak sealer, 3 applicator pads"></textarea>
 
-  <label class="fld">Shop <span class="fldhint">(optional)</span></label>
+  <label class="fld" id="rc_shopLbl">Shop <span class="fldhint">(optional)</span></label>
   <input class="fld-in" id="rc_supplier" placeholder="e.g. Whitworths, BCF, Bunnings">
 
   <div style="display:flex;gap:8px">
-    <div style="flex:1">
-      <label class="fld">Date on the docket</label>
+    <div style="flex:1" id="rc_dateWrap">
+      <label class="fld" id="rc_dateLbl">Date on the docket</label>
       <input type="date" class="fld-in" id="rc_date">
     </div>
     <div style="max-width:140px">
@@ -2575,10 +2598,11 @@ button:active{ filter: brightness(.93); }
       <input type="number" step="0.01" min="0" class="fld-in" id="rc_amount" placeholder="e.g. 148.50">
     </div>
   </div>
+  </div>
 
   <!-- The question the whole screen exists for. No default: guessing this wrong
        either bills an owner twice or quietly loses a crew member their money. -->
-  <label class="fld">Who paid for it?</label>
+  <label class="fld" id="rc_paidLbl">Who paid for it?</label>
   <div class="assignrow" id="rc_paid"></div>
   <div id="rc_paidWho" style="display:none">
     <label class="fld">Paid by</label>
@@ -2591,8 +2615,26 @@ button:active{ filter: brightness(.93); }
     <div class="assignrow" id="rc_cat"></div>
   </div>
 
-  <button class="go" onclick="submitReceipt()">🧾 Log the receipt</button>
+  <div id="rc_jobWrap" style="display:none">
+    <label class="fld">Which job? <span class="fldhint" id="rc_jobHint">(not sure? leave it)</span></label>
+    <select class="fld-in" id="rc_job"></select>
+  </div>
+
+  <button type="button" id="rc_addjob" class="rcmore" style="display:none" onclick="rcptAddJob()">Add to a job (optional)</button>
+  <button type="button" id="rc_more" class="rcmore" style="display:none" onclick="rcptMore()">Add details (optional)</button>
+
+  <button class="go" id="rc_go" onclick="submitReceipt()">🧾 Log the receipt</button>
   <button class="cancel" onclick="closeModal('rcptModal')">Cancel</button>
+</div></div>
+
+<!-- Directors and managers: give a receipt its job -->
+<div class="modal" id="rmModal"><div class="card2">
+  <h3>Match to a job</h3>
+  <div id="rm_line"></div>
+  <label class="fld">Which job?</label>
+  <select class="fld-in" id="rm_job"></select>
+  <button class="go" onclick="rcptMatchSave()">Match it</button>
+  <button class="cancel" onclick="closeModal('rmModal')">Cancel</button>
 </div></div>
 
 <!-- Add / edit a key or fob -->
@@ -4059,7 +4101,7 @@ function bootExpired(){
    Sub-tabs marked mgr:true only exist for Directors/Managers; a group whose
    only visible sub-tab is one tab shows that tab's label and no sub-row. */
 var NAVGROUPS = [
-  ["work",  "Activity", [["jobs","Worklist"],["mine","My Tasks",true],["keys","Keys & Fobs"],["photos","Photos"],["updates","Updates"],["off","Off-Fleet"],["trip","Trip Log"],["cal","Calendar"]]],
+  ["work",  "Activity", [["jobs","Worklist"],["mine","My Tasks",true],["receipts","Receipts"],["keys","Keys & Fobs"],["photos","Photos"],["updates","Updates"],["off","Off-Fleet"],["trip","Trip Log"],["cal","Calendar"]]],
   ["fleet", "Fleet",    [["fleet","Fleet",true],["maint","Maintenance",true],["vessel","Engine & Parts"],["induct","Induction",true],["sys","Systems","sys"]]],
   ["day",   "My Day",   [["hours","Time"]]],
   ["guides","Guides",   [["check","Checklists"],["sop","SOP"]]]
@@ -4111,12 +4153,12 @@ function navGroup(g){
 }
 function go(tab){
   TAB=tab; 
-  ["jobs","mine","photos","updates","cal","fleet","maint","induct","sys","check","off","trip","hours","keys","vessel","sop","profile"].forEach(function(t){ $("tab-"+t).classList.toggle("hidden", t!==tab); });
+  ["jobs","mine","photos","updates","cal","fleet","maint","induct","sys","check","off","trip","hours","keys","receipts","vessel","sop","profile"].forEach(function(t){ $("tab-"+t).classList.toggle("hidden", t!==tab); });
   renderNav();
   $("actBar").classList.toggle("hidden", tab!=="jobs");
   document.body.classList.toggle("has-actbar", tab==="jobs");
   if(tab==="updates"){ try{ MHQPush.render(); }catch(e){} }
-  var titles={jobs:["Marine HQ Crew","Your jobs, checklists & hours"],mine:["My Tasks","Just what's assigned or offered to you"],photos:["Photos","Every shot on this yacht — newest first"],updates:["Updates","Crew activity — newest first"],cal:["Calendar","Scheduled jobs by day"],fleet:["Fleet","Director view — whole operation"],maint:["Maintenance","Care schedule — directors control"],induct:["Vessel induction","Particulars & specialised gear"],sys:["Systems","Her kit — what it is, where it is"],check:["Checklists","Tick & sign off"],off:["Off-Fleet","Deliveries, polishes & callouts"],trip:["Trip Log","Passages — tanks out, hours in"],hours:["Time clock","Clock in · EOD · hours"],keys:["Keys & Fobs","Sign out · sign in"],vessel:["Engine & parts","Hour meters & spares on board"],sop:["SOP & guides","Marine HQ standards"],profile:["My profile","You & your certificates"]};
+  var titles={jobs:["Marine HQ Crew","Your jobs, checklists & hours"],mine:["My Tasks","Just what's assigned or offered to you"],photos:["Photos","Every shot on this yacht — newest first"],updates:["Updates","Crew activity — newest first"],cal:["Calendar","Scheduled jobs by day"],fleet:["Fleet","Director view — whole operation"],maint:["Maintenance","Care schedule — directors control"],induct:["Vessel induction","Particulars & specialised gear"],sys:["Systems","Her kit — what it is, where it is"],check:["Checklists","Tick & sign off"],off:["Off-Fleet","Deliveries, polishes & callouts"],trip:["Trip Log","Passages — tanks out, hours in"],hours:["Time clock","Clock in · EOD · hours"],keys:["Keys & Fobs","Sign out · sign in"],receipts:["Receipts","Photo, boat, who paid"],vessel:["Engine & parts","Hour meters & spares on board"],sop:["SOP & guides","Marine HQ standards"],profile:["My profile","You & your certificates"]};
   loadUrgent();                                    // directors' red box, above every tab
   $("hdrTitle").textContent=titles[tab][0]; $("hdrSub").textContent=titles[tab][1];
   if(tab==="jobs") loadJobs();
@@ -4133,6 +4175,8 @@ function go(tab){
   if(tab==="check") loadChecklists();
   if(tab==="off") loadOffFleet();
   if(tab==="trip") loadTrips();
+  if(tab==="receipts") loadReceipts();
+  else if(isMgrRole() && !RTLIST && !RTASKED){ RTASKED=true; setTimeout(rcptCount,2500); }   // the number on the tab
   if(tab==="keys") loadKeys();
   if(tab==="vessel") loadVessel();
   if(tab==="profile"){ renderProfile(); loadCerts(); }
@@ -14420,6 +14464,8 @@ var RCPTPAID = "";         // "mhq" | "owner" | "crew" — no default on purpose
 var RCPTCAT  = "Unscheduled";
 var RCPTS    = {};         // jobKey -> receipts already logged against it
 var RCPTBUSY = false;
+var RCPTFUEL = false;      // the Everywhen fuel button: fuel tracker, never a job card
+var RCPTHINT = "";         // the form's own words, put back when it is opened from a job
 
 var RCPT_PAID_OPTS = [
   ["mhq",   "🏢 Marine HQ", "We paid the shop — it goes on the owner's job card."],
@@ -14427,16 +14473,41 @@ var RCPT_PAID_OPTS = [
   ["crew",  "👷 I did",     "Out of your own pocket — raised for reimbursement."]
 ];
 
+/* The Receipts tab: a photo, the boat and who paid. The photo gives the rest. */
+var RCPT_TAB_OPTS=[["crew","Me",""],["mhq","Marine HQ card",""]];
+var RCPTREADING=0, RCPTWAIT=false, RCPTSEQ=0, RCPTMORE=false, RCPTADDJOB=false;
+function rcptAddJob(){ if(!$("rc_vessel").value){ toast("Pick the boat first"); return; } RCPTADDJOB=true; rcptShowDetails(parseFloat($("rc_amount").value)>0||RCPTREADING||!RCPTFILE?"":"amount"); }
+function rcptMore(){ RCPTMORE=true; rcptShowDetails(); }
+/* "amount" = only the amount box, when the photo couldn't be read. */
+function rcptShowDetails(only){
+  var all=!!RCPTJOB||RCPTMORE, show=function(id,on){ $(id).style.display=on?"":"none"; };
+  show("rc_details", all||only==="amount");
+  show("rc_descLbl", all&&!RCPTFUEL); show("rc_desc", all&&!RCPTFUEL);
+  show("rc_shopLbl", all); show("rc_supplier", all); show("rc_dateWrap", all);
+  show("rc_jobWrap", RCPTADDJOB&&!RCPTJOB&&!RCPTFUEL); show("rc_addjob", !RCPTADDJOB&&!RCPTJOB&&!RCPTFUEL);
+  show("rc_more", !all);
+}
+function rcptReadDone(ok){
+  RCPTREADING=0; var go=RCPTWAIT; RCPTWAIT=false; $("rc_go").textContent=RCPTJOB?"🧾 Log the receipt":"Save receipt";
+  if(RCPTJOB) return;
+  if(!(parseFloat($("rc_amount").value)>0)){ rcptShowDetails("amount"); $("rc_read").innerHTML="Couldn't read the amount. Type it in below."; return; }
+  if(ok!==false){
+    $("rc_read").innerHTML="✓ $"+(+$("rc_amount").value).toFixed(2)+($("rc_supplier").value?" · "+esc($("rc_supplier").value):"")+" · "+rtDay($("rc_date").value)+'. Wrong? <a href="#" style="color:var(--navy);font-weight:700;white-space:nowrap" onclick="rcptMore();return false">Change it</a>';
+    if(go) submitReceipt();
+  }
+}
+
 function rcptRenderPaid(){
   var el=$("rc_paid"); if(!el) return;
-  el.innerHTML = RCPT_PAID_OPTS.map(function(o){
+  var opts = RCPTJOB ? RCPT_PAID_OPTS : RCPT_TAB_OPTS;
+  el.innerHTML = opts.map(function(o){
     return '<button type="button" class="aopt'+(RCPTPAID===o[0]?" on":"")+'" onclick="rcptSetPaid(\''+o[0]+'\')">'+o[1]+(RCPTPAID===o[0]?" ✓":"")+'</button>';
   }).join("");
-  var hint=RCPT_PAID_OPTS.filter(function(o){return o[0]===RCPTPAID;})[0];
-  el.insertAdjacentHTML("beforeend", hint
+  var hint=opts.filter(function(o){return o[0]===RCPTPAID;})[0];
+  if(RCPTJOB) el.insertAdjacentHTML("beforeend", hint
     ? '<p class="body" style="font-size:16px;color:var(--muted);margin-top:7px;width:100%">'+esc(hint[2])+'</p>'
     : '<p class="body" style="font-size:16px;color:var(--muted);margin-top:7px;width:100%">Pick one — it decides whether the owner is charged and whether anyone gets paid back.</p>');
-  $("rc_paidWho").style.display = (RCPTPAID==="crew") ? "block" : "none";
+  $("rc_paidWho").style.display = (RCPTJOB && RCPTPAID==="crew") ? "block" : "none";   // from the tab, "Me" is whoever is signed in
 }
 function rcptSetPaid(v){ RCPTPAID=v; rcptRenderPaid(); }
 
@@ -14450,8 +14521,9 @@ function rcptRenderCat(){
 /* Raised from a job → the job answers for vessel, code and category, so those
    rows come off the form entirely rather than sitting there as three more
    chances to file it against the wrong boat. */
-function openReceipt(jobKey){
+function openReceipt(jobKey, kind){
   RCPTJOB = jobKey || "";
+  RCPTFUEL = (kind === "fuel");
   RCPTFILE = null; RCPTPAID = ""; RCPTCAT = "Unscheduled"; RCPTBUSY = false;
   var j = RCPTJOB ? wlFind(RCPTJOB) : null;
   $("rc_desc").value=""; $("rc_supplier").value=""; $("rc_amount").value="";
@@ -14468,11 +14540,23 @@ function openReceipt(jobKey){
     RCPTCAT = j.category || "Unscheduled";
   } else {
     $("rc_jobline").innerHTML="";
-    $("rc_vesselWrap").style.display="block";
-    $("rc_catWrap").style.display="block";
-    $("rc_vessel").innerHTML=vesselOpts(ME.vessels[0]);
+    $("rc_vesselWrap").style.display=RCPTFUEL?"none":"block";
+    $("rc_catWrap").style.display="none";      // the job answers this; no job = Unscheduled
+    $("rc_vessel").innerHTML='<option value="">Pick the boat</option>'+vesselOpts(""); $("rc_vessel").value="";
     $("rc_other").style.display="none"; $("rc_other").value="";
   }
+  /* Words for each way in. From a job: exactly as it always was. */
+  if(!RCPTHINT) RCPTHINT=$("rc_hint").textContent;
+  var inJob=!!RCPTJOB;
+  $("rc_title").textContent = inJob ? "🧾 Add a receipt" : RCPTFUEL ? "Everywhen fuel" : "Add a receipt";
+  $("rc_hint").textContent  = inJob ? RCPTHINT : RCPTFUEL ? "Take a photo of the receipt. It goes in the fuel tracker, not on the job card." : "Photo, boat, who paid. That's it.";
+  $("rc_vesselLbl").textContent = inJob ? "Vessel" : "Boat";
+  $("rc_dateLbl").textContent   = inJob ? "Date on the docket" : "Date on receipt";
+  $("rc_paidLbl").textContent   = inJob ? "Who paid for it?" : "Who paid?";
+  $("rc_go").textContent    = inJob ? "🧾 Log the receipt" : "Save receipt";
+  RCPTSEQ++; RCPTREADING=0; RCPTWAIT=false; RCPTMORE=false; RCPTADDJOB=false; rcptShowDetails();
+  if(inJob) $("rc_phIn").setAttribute("capture","environment"); else $("rc_phIn").removeAttribute("capture");   // the tab: camera OR a photo already on the phone
+  if(!inJob && !RCPTFUEL) rcptFillJobs();
 
   /* Normally you paid it yourself, but a director logging a docket on someone
      else's behalf needs to name them or the wrong person gets reimbursed. */
@@ -14492,7 +14576,7 @@ function rcptRenderFile(){
         ? '<img src="'+esc(RCPTFILE.dataUrl)+'" alt="">'
         : '<div class="thumb">📄</div>')+
        '<small>'+esc(RCPTFILE.name||"receipt")+'</small>'+
-       '<button type="button" class="attdel" title="Remove" onclick="RCPTFILE=null;rcptRenderFile();$(\'rc_read\').style.display=\'none\'">✕</button></div>')
+       '<button type="button" class="attdel" title="Remove" onclick="RCPTFILE=null;RCPTSEQ++;RCPTREADING=0;rcptRenderFile();$(\'rc_read\').style.display=\'none\'">✕</button></div>')
     : '') +
     '<label class="addph" for="rc_phIn">📷<span>'+(RCPTFILE?"Replace":"Receipt")+'</span><i>photo or PDF</i></label>';
 }
@@ -14505,17 +14589,21 @@ function rcptPick(input){
   if(!f) return;
   $("rc_read").style.display="block";
   $("rc_read").innerHTML="📷 Getting the receipt ready…";
+  var seq=++RCPTSEQ; RCPTREADING=1;
+  if(!RCPTJOB){ RCPTFILE=null; $("rc_amount").value=""; $("rc_supplier").value=""; if(!RCPTMORE) $("rc_desc").value=""; rcptShowDetails(); }   // a new photo, a new read
   fileToUpload(f, 1800, 0.85).then(function(up){
-    if(!up){ $("rc_read").innerHTML="Couldn't read that file — try another photo."; return; }
+    if(seq!==RCPTSEQ) return;
+    if(!up){ RCPTREADING=0; RCPTWAIT=false; $("rc_go").textContent=RCPTJOB?"🧾 Log the receipt":"Save receipt"; $("rc_read").innerHTML="Couldn't read that file — try another photo."; return; }
     RCPTFILE=up; rcptRenderFile();
     $("rc_read").innerHTML="🔎 Reading the docket…";
     return apiPost({action:"crewReceiptRead", email:ME.email, code:ME.code, file:up}).then(function(r){
+      if(seq!==RCPTSEQ) return;
       if(!r || !r.ok || !r.read || !r.fields){
         $("rc_read").innerHTML="Couldn't read it automatically — just fill it in below.";
-        return;
+        rcptReadDone(); return;
       }
       var fl=r.fields;
-      if(fl.description && !$("rc_desc").value.trim()) $("rc_desc").value=fl.description;
+      if(!RCPTFUEL && fl.description && !$("rc_desc").value.trim()) $("rc_desc").value=fl.description;
       if(fl.supplier && !$("rc_supplier").value.trim()) $("rc_supplier").value=fl.supplier;
       if(fl.total && !$("rc_amount").value) $("rc_amount").value=fl.total;
       /* The docket writes DD/MM/YYYY; the date input wants YYYY-MM-DD. */
@@ -14525,30 +14613,34 @@ function rcptPick(input){
       $("rc_read").innerHTML = (fl.is_receipt===false)
         ? "⚠️ That doesn't look like a receipt — check it before you log it."
         : "✓ Read it — check the details below and fix anything that's wrong.";
+      rcptReadDone(fl.is_receipt!==false);
     });
-  }).catch(function(){ $("rc_read").innerHTML="Couldn't read it automatically — just fill it in below."; });
+  }).catch(function(){ if(seq!==RCPTSEQ) return; $("rc_read").innerHTML="Couldn't read it automatically — just fill it in below."; rcptReadDone(); });
 }
 
 function submitReceipt(){
   if(RCPTBUSY) return;
   if(!RCPTFILE){ toast("Take a photo of the receipt first"); return; }
   var amt=parseFloat($("rc_amount").value||0)||0;
-  if(!amt){ toast("How much was it?"); return; }
+  if(!amt && (RCPTJOB || !RCPTREADING)){ if(!RCPTJOB) rcptShowDetails("amount"); toast("How much was it?"); return; }
   if(!RCPTPAID){ toast("Who paid for it?"); return; }
-  var vessel="";
-  if(!RCPTJOB){
+  var vessel="", pick="";
+  if(RCPTFUEL) vessel="Everywhen";
+  else if(!RCPTJOB){
+    pick=$("rc_job").value||"";
     vessel=$("rc_vessel").value;
     if(vessel==="__other__") vessel=($("rc_other").value||"").trim();
     if(!vessel){ toast("Which boat is it for?"); return; }
   }
+  if(!amt){ RCPTWAIT=true; $("rc_go").textContent="Reading the receipt…"; return; }   // saves itself once the photo is read
   RCPTBUSY=true; toast("Logging the receipt…");
   apiPost({action:"crewReceipt", email:ME.email, code:ME.code,
-           jobKey:RCPTJOB, vessel:vessel, category:RCPTCAT,
-           desc:($("rc_desc").value||"").trim(),
+           jobKey:RCPTJOB||(isMgrRole()?pick:""), suggestKey:isMgrRole()?"":pick, vessel:vessel, category:RCPTCAT, fuel:RCPTFUEL,
+           desc:RCPTFUEL?"Fuel":($("rc_desc").value||"").trim(),
            supplier:($("rc_supplier").value||"").trim(),
            date:$("rc_date").value, amount:amt,
            paidBy:RCPTPAID,
-           paidName:(RCPTPAID==="crew" ? ($("rc_paidName").value||ME.name) : ""),
+           paidName:(RCPTPAID==="crew" ? ((RCPTJOB&&$("rc_paidName").value)||ME.name) : ""),
            file:RCPTFILE
   }).then(function(r){
     RCPTBUSY=false;
@@ -14556,9 +14648,98 @@ function submitReceipt(){
     closeModal("rcptModal");
     toast(r.reimbursement ? ("🧾 Logged — $"+amt.toFixed(2)+" raised for reimbursement")
                           : ("🧾 Receipt logged — $"+amt.toFixed(2)));
-    if(r.reimbursementError) toast("Logged, but the reimbursement didn't raise — tell Marine HQ");
+    if(TAB==="receipts") loadReceipts();
+    if(pick) delete RCPTS[pick];
     if(RCPTJOB){ delete RCPTS[RCPTJOB]; rcptLoad(RCPTJOB); }
   }).catch(function(){ RCPTBUSY=false; toast("Couldn't log it — try again"); });
+}
+
+/* ---------- the Receipts tab ----------
+   Crew: their own. Directors and managers: everyone's, the ones with no job first. */
+var RTASKED=false;
+function rcptCount(){ apiPost({action:"crewReceipts", email:ME.email, code:ME.code}).then(function(r){ if(r&&r.ok){ RTLIST=r.receipts||[]; renderReceipts(); } }).catch(function(){}); }
+var RTLIST=null, RTALL=false, RTJOBSEQ=0, RMKEY="";
+function rcptIsDir(){ return /director/i.test((ME&&ME.role)||""); }
+function loadReceipts(){
+  $("rtFuelBtn").style.display = rcptIsDir() ? "" : "none";
+  renderReceipts();
+  apiPost({action:"crewReceipts", email:ME.email, code:ME.code}).then(function(r){
+    if(!r||!r.ok) throw 0;
+    RTLIST=r.receipts||[]; renderReceipts();
+  }).catch(function(){ if(!RTLIST) $("rtList").innerHTML='<p class="hello">Couldn\u2019t load the receipts. Check your signal and open this tab again.</p>'; });
+}
+function rtDay(iso){ var m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||""); return m?(+m[3]+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]):""; }
+function rtCard(rc, act){
+  var bits=[rc.vessel, rc.supplier, rtDay(rc.date), isMgrRole()?firstName(rc.by):""].filter(String).map(esc).join(" \u00b7 ");
+  var tag = rc.match==="Fuel" ? '<span class="rttag fu">Fuel tracker, not the job card</span>'
+    : rc.match==="Matched" ? '<span class="rttag ma">Matched: '+esc(rc.job||"job")+'</span>'
+    : rc.match==="No job needed" ? '<span class="rttag no">No job needed</span>'
+    : act ? (rc.suggestKey ? '<span class="rttag un">'+esc(firstName(rc.by))+' picked: '+esc(rc.suggestJob)+'</span>' : '')
+    : '<span class="rttag un">'+(rc.suggestKey?'You picked: '+esc(rc.suggestJob)+'. Marine HQ will check it':'Not matched')+'</span>';
+  return '<div class="rtcard" data-priv><a class="rttop" href="'+esc(driveView(rc.url))+'" target="_blank" rel="noopener"><span class="rtpaper"><i></i><i></i><i></i><i></i></span>'+
+    '<span class="rtinfo"><b>$'+(+rc.amount||0).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2})+'</b><div class="d">'+esc(rc.desc||"receipt")+'</div><div class="s">'+bits+'</div>'+tag+'</span></a>'+
+    (act?((rc.suggestKey?'<div class="rttwo"><button class="m" onclick="rcptSayYes(\''+esc(rc.key)+'\')">Yes, that job</button></div>':'')+
+      '<div class="rttwo"><button class="'+(rc.suggestKey?'n':'m')+'" onclick="rcptMatchOpen(\''+esc(rc.key)+'\')">'+(rc.suggestKey?'Different job':'Match to a job')+'</button><button class="n" onclick="rcptNoJob(\''+esc(rc.key)+'\')">No job needed</button></div>'):'')+'</div>';
+}
+function renderReceipts(){
+  var el=$("rtList"); if(!el) return;
+  if(!RTLIST){ el.innerHTML='<div class="loadingbox"><span class="spin"></span> Loading receipts…</div>'; return; }
+  var mgr=isMgrRole(), un=RTLIST.filter(function(r){return r.match==="Not matched";});
+  setNavBadge("receipts", mgr?un.length:0);
+  if(!mgr){
+    el.innerHTML='<h3 class="rth">My receipts</h3>'+(RTLIST.length?RTLIST.map(function(r){return rtCard(r,false);}).join(""):'<p class="hello">Nothing yet. Receipts you add show here.</p>');
+    return;
+  }
+  var fu=RTLIST.filter(function(r){return r.match==="Fuel";}), rest=RTLIST.filter(function(r){return r.match==="Matched"||r.match==="No job needed";});
+  var n=RTALL?rest.length:15;
+  el.innerHTML='<h3 class="rth">Not matched ('+un.length+')</h3>'+(un.length?un.map(function(r){return rtCard(r,true);}).join(""):'<p class="hello">Every receipt has its job.</p>')+
+    (fu.length?('<h3 class="rth">Everywhen fuel</h3>'+fu.slice(0,RTALL?fu.length:5).map(function(r){return rtCard(r,false);}).join("")):'')+
+    (rest.length?('<h3 class="rth">Done ('+rest.length+')</h3>'+rest.slice(0,n).map(function(r){return rtCard(r,false);}).join("")):'')+
+    ((rest.length>15||fu.length>5)&&!RTALL?'<button class="jobbtn reopen" onclick="RTALL=true;renderReceipts()">Show all</button>':'');
+}
+/* The boat's jobs for a picker. Crew get their own and the open ones, as on the Worklist. */
+function rcptJobs(vessel){
+  return apiGet("fn=crewjobs&email="+encodeURIComponent(ME.email||"")+"&code="+encodeURIComponent(ME.code||"")+"&vessel="+encodeURIComponent(vessel)+"&mine="+(isMgrRole()?"0":"1")).then(function(j){
+    var seen={}, low=(vessel||"").toLowerCase();
+    return ((j&&j.jobs)||[]).concat((j&&j.openJobs)||[]).filter(function(x){
+      if(!x.key||seen[x.key]||(x.vessel||vessel).toLowerCase()!==low) return false; return (seen[x.key]=1); })
+      .sort(function(a,b){ var on=function(x){return CHTIMER&&CHTIMER.running&&CHTIMER.jobKey===x.key?0:1;}; return on(a)-on(b); });
+  });
+}
+function rcptJobOpts(first, list){
+  return '<option value="">'+esc(first)+'</option>'+list.map(function(x){ return '<option value="'+esc(x.key)+'">'+(CHTIMER&&CHTIMER.running&&CHTIMER.jobKey===x.key?"You're on this now: ":"")+esc((x.code?x.code+" · ":"")+(x.task||x.title||x.desc||"(job)").slice(0,90))+(/complete|done/i.test(x.status||"")?" (done)":"")+'</option>'; }).join("");
+}
+function rcptFillJobs(){
+  var v=$("rc_vessel").value, n=++RTJOBSEQ, none="Not sure, match it later";
+  $("rc_job").innerHTML=rcptJobOpts(none,[]);
+  if(!v||v==="__other__"||RCPTJOB||RCPTFUEL) return;
+  rcptJobs(v).then(function(l){ if(n===RTJOBSEQ) $("rc_job").innerHTML=rcptJobOpts(none,l); }).catch(function(){});
+}
+function rcptMatchOpen(key){
+  var rc=(RTLIST||[]).filter(function(r){return r.key===key;})[0]; if(!rc) return;
+  RMKEY=key;
+  $("rm_line").innerHTML='<div class="offstate"><b>$'+(+rc.amount||0).toFixed(2)+'</b> · '+esc(rc.desc||"receipt")+'<br>'+esc(rc.vessel)+(rc.supplier?' · '+esc(rc.supplier):'')+(rc.date?' · '+rtDay(rc.date):'')+'</div>';
+  $("rm_job").innerHTML='<option value="">Loading jobs…</option>';
+  $("rmModal").classList.add("show");
+  rcptJobs(rc.vessel).then(function(l){ if(RMKEY===key) $("rm_job").innerHTML=rcptJobOpts(l.length?"Pick the job":"No jobs on this boat", l); })
+    .catch(function(){ if(RMKEY===key) $("rm_job").innerHTML='<option value="">Couldn\u2019t load the jobs. Close this and try again</option>'; });
+}
+function rcptMatchSave(){
+  var jk=$("rm_job").value; if(!jk){ toast("Pick the job first"); return; }
+  rcptMatchSend({jobKey:jk}, function(){ closeModal("rmModal"); delete RCPTS[jk]; toast("✓ Matched"); });
+}
+function rcptSayYes(key){
+  var rc=(RTLIST||[]).filter(function(r){return r.key===key;})[0]; if(!rc||!rc.suggestKey) return;
+  RMKEY=key; rcptMatchSend({jobKey:rc.suggestKey}, function(){ delete RCPTS[rc.suggestKey]; toast("✓ Matched"); });
+}
+function rcptNoJob(key){ RMKEY=key; rcptMatchSend({noJob:true}, function(){ toast("✓ Off the list"); }); }
+function rcptMatchSend(what, then){
+  if(RCPTBUSY) return; RCPTBUSY=true;
+  apiPost(Object.assign({action:"crewReceiptMatch", email:ME.email, code:ME.code, receiptKey:RMKEY}, what)).then(function(r){
+    RCPTBUSY=false;
+    if(!r||!r.ok){ toast((r&&r.error)||"Couldn't save it. Try again"); loadReceipts(); return; }
+    RTLIST=(RTLIST||[]).map(function(x){ return x.key===r.receipt.key?r.receipt:x; }); then(); renderReceipts();
+  }).catch(function(){ RCPTBUSY=false; toast("Couldn't save it. Try again"); });
 }
 
 /* The job card's own list. Loaded lazily per job so opening a card doesn't pull
